@@ -1,0 +1,37 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"mdash/web"
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+func main() {
+	if err := runServer(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func runServer() error {
+	dir := flag.String("dir", ".", "directory of markdown files to serve")
+	port := flag.Int("port", 8080, "port to listen on")
+	flag.Parse()
+
+	root, err := os.OpenRoot(*dir)
+	if err != nil {
+		return fmt.Errorf("open content root %q: %w", *dir, err)
+	}
+	defer root.Close()
+
+	server := web.NewServer(*port, web.WithHandlers(web.NewMarkdownHandler(root.FS())))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	return server.Start(ctx)
+}
