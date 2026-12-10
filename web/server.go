@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,23 +10,20 @@ import (
 )
 
 type Server struct {
-	port     string
-	handlers Handlers
+	addr    string
+	handler http.Handler
 }
 
-func NewServer(port int, handlers Handlers) *Server {
+func NewServer(port int, handler http.Handler) *Server {
 	return &Server{
-		port:     fmt.Sprintf(":%v", port),
-		handlers: handlers,
+		addr:    fmt.Sprintf("localhost:%v", port),
+		handler: handler,
 	}
 }
 
 func (server *Server) Start(ctx context.Context) error {
-	mux := http.NewServeMux()
-	mux.Handle("/", server.handlers.MarkdownHandler)
-
 	httpServer := &http.Server{
-		Handler:           mux,
+		Handler:           server.handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -36,12 +32,12 @@ func (server *Server) Start(ctx context.Context) error {
 		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 	}
 
-	listener, err := net.Listen("tcp", server.port)
+	listener, err := net.Listen("tcp", server.addr)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	slog.Info(fmt.Sprintf("Server started: http://localhost%v", server.port))
+	slog.Info(fmt.Sprintf("Server started: http://localhost%v", server.addr))
 
 	errs := make(chan error, 1)
 	go func() {

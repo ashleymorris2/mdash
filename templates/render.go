@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"embed"
 	"html/template"
+	"path"
+	"strings"
 
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
@@ -26,7 +29,7 @@ type page struct {
 	Body  template.HTML
 }
 
-func RenderPage(src []byte) ([]byte, error) {
+func RenderPage(name string, src []byte) ([]byte, error) {
 	doc := markdown.Parser().Parse(text.NewReader(src))
 
 	var body bytes.Buffer
@@ -34,11 +37,28 @@ func RenderPage(src []byte) ([]byte, error) {
 		return nil, err
 	}
 
+	title := firstHeading(src, doc)
+	if title == "" {
+		title = strings.TrimSuffix(path.Base(name), ".md")
+	}
+
 	var out bytes.Buffer
-	data := page{Title: "Test Me", Body: template.HTML(body.String())}
+	data := page{Title: title, Body: template.HTML(body.String())}
 	if err := pageTemplate.Execute(&out, data); err != nil {
 		return nil, err
 	}
 
 	return out.Bytes(), nil
+}
+
+// firstHeading returns the source text of the document's first level-1 heading,
+// or "" if it has none.
+func firstHeading(src []byte, doc ast.Node) string {
+	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+		if h, ok := n.(*ast.Heading); ok && h.Level == 1 {
+			return string(h.Lines().Value(src))
+		}
+	}
+
+	return ""
 }

@@ -14,17 +14,11 @@ type markdownHandler struct {
 	content fs.FS
 }
 
-func NewMarkdownHandler(content fs.FS) http.Handler {
+func newMarkdownHandler(content fs.FS) http.Handler {
 	return &markdownHandler{content: content}
 }
 
 func (m *markdownHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
 	name := m.resolve(r.URL.Path)
 	src, err := fs.ReadFile(m.content, name)
 	if err != nil {
@@ -37,7 +31,7 @@ func (m *markdownHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	html, err := templates.RenderPage(src)
+	html, err := templates.RenderPage(name, src)
 	if err != nil {
 		slog.Error("render markdown", "name", name, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -50,6 +44,7 @@ func (m *markdownHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (m *markdownHandler) resolve(urlPath string) string {
 	name := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
+
 	if name == "" {
 		if info, err := fs.Stat(m.content, "index.md"); err == nil && !info.IsDir() {
 			return "index.md"

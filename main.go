@@ -28,7 +28,7 @@ func runServer() error {
 	}
 	defer root.Close()
 
-	server := web.NewServer(*port, web.WithHandlers(web.NewMarkdownHandler(root.FS())))
+	server := web.NewServer(*port, web.Routes(root.FS()))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
