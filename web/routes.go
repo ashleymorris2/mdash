@@ -7,7 +7,9 @@ import (
 	"net/http"
 )
 
-const stylesPrefix = "/styles/"
+const assetsPrefix = "/_mdash/"
+
+const stylesPrefix = assetsPrefix + "styles/"
 
 func Routes(content fs.FS, style string) http.Handler {
 	mux := http.NewServeMux()

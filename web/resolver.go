@@ -66,6 +66,10 @@ func resolve(fsys fs.FS, urlPath string) (resolution, error) {
 		return resolution{action: missing}, nil
 	}
 
+	if isReserved(name) {
+		return resolution{action: missing}, nil
+	}
+
 	info, err := fs.Stat(fsys, name)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return resolution{}, err
@@ -105,6 +109,10 @@ func isHidden(name string) bool {
 	}
 
 	return false
+}
+
+func isReserved(name string) bool {
+	return strings.Split(name, "/")[0] == "_mdash"
 }
 
 func isMarkdown(name string) bool {

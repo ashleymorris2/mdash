@@ -1,0 +1,75 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func TestRoutes(t *testing.T) {
+	content := fstest.MapFS{
+		"index.md":         file("# Home"),
+		"docs/index.md":    file("# Docs"),
+		"my docs/index.md": file("# Spaced"),
+		"img/a.png":        file("\x89PNG\r\n\x1a\n"),
+		"LICENSE":          file("MIT"),
+		".git/config":      file("secret"),
+		".mdash/fake.md":   file("# should never be served"),
+	}
+	handler := Routes(content, "default")
+
+	tests := []struct {
+		name         string
+		url          string
+		wantStatus   int
+		wantType     string // prefix of Content-Type; "" to skip
+		wantLocation string // "" to skip
+		wantBody     string // substring of body; "" to skip
+	}{
+		{name: "home page links the default stylesheet", url: "/",
+			wantStatus: http.StatusOK, wantType: "text/html",
+			wantBody: `href="/_mdash/styles/default.css"`},
+		{name: "default stylesheet is served", url: "/_mdash/styles/default.css",
+			wantStatus: http.StatusOK, wantType: "text/css"},
+		{name: "unknown stylesheet is not found", url: "/_mdash/styles/nope.css",
+			wantStatus: http.StatusNotFound},
+		{name: "old styles prefix is gone", url: "/styles/default.css",
+			wantStatus: http.StatusNotFound},
+		{name: "content cannot appear under the assets prefix", url: "/_mdash/fake",
+			wantStatus: http.StatusNotFound},
+		{name: "hidden files are not served", url: "/.git/config",
+			wantStatus: http.StatusNotFound},
+		{name: "directory redirects to trailing slash", url: "/docs",
+			wantStatus: http.StatusMovedPermanently, wantLocation: "/docs/"},
+		{name: "redirect location is escaped", url: "/my%20docs",
+			wantStatus: http.StatusMovedPermanently, wantLocation: "/my%20docs/"},
+		{name: "image asset is served", url: "/img/a.png",
+			wantStatus: http.StatusOK, wantType: "image/png"},
+		{name: "non-asset file is not served", url: "/LICENSE",
+			wantStatus: http.StatusNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(
+			tt.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.url, nil))
+
+				if rec.Code != tt.wantStatus {
+					t.Fatalf("GET %s: status %d, want %d", tt.url, rec.Code, tt.wantStatus)
+				}
+				if got := rec.Header().Get("Content-Type"); tt.wantType != "" && !strings.HasPrefix(got, tt.wantType) {
+					t.Errorf("GET %s: Content-Type %q, want prefix %q", tt.url, got, tt.wantType)
+				}
+				if got := rec.Header().Get("Location"); tt.wantLocation != "" && got != tt.wantLocation {
+					t.Errorf("GET %s: Location %q, want %q", tt.url, got, tt.wantLocation)
+				}
+				if tt.wantBody != "" && !strings.Contains(rec.Body.String(), tt.wantBody) {
+					t.Errorf("GET %s: body does not contain %q", tt.url, tt.wantBody)
+				}
+			},
+		)
+	}
+}

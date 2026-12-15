@@ -117,6 +117,12 @@ func TestResolve(t *testing.T) {
 			url:   "/img/a.png",
 			want:  resolution{action: asset, file: "img/a.png"},
 		},
+		{
+			name:  "reserved folder is not served",
+			files: fstest.MapFS{"img/a.png": file("")},
+			url:   "/_mdash/",
+			want:  resolution{action: missing},
+		},
 	}
 
 	for _, tt := range tests {
