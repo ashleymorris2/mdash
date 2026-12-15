@@ -1,0 +1,79 @@
+package web
+
+import (
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/url"
+)
+
+// pageRenderer turns a markdown file's source into a complete HTML page.
+// filename is the file's path within the content FS.
+type pageRenderer interface {
+	RenderPage(name string, src []byte) ([]byte, error)
+}
+
+// contentHandler serves the user's content directory.
+//
+// Each request path is mapped by resolve to a rendered
+// markdown page, an image asset, a trailing-slash redirect, or a 404.
+//
+// Hidden paths and files that are neither markdown nor an
+// allowed asset type are never served.
+type contentHandler struct {
+	// content is the directory being served. It should be confined to its
+	// root (e.g. os.Root.FS) so that no request can read outside it.
+	content  fs.FS
+	renderer pageRenderer
+}
+
+// newContentHandler returns a handler serving content, rendering markdown
+// pages with renderer.
+func newContentHandler(content fs.FS, renderer pageRenderer) http.Handler {
+	return &contentHandler{content: content, renderer: renderer}
+}
+
+func (c *contentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	res, err := resolve(c.content, r.URL.Path)
+	if err != nil {
+		slog.Error("resolve", "path", r.URL.Path, "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	switch res.action {
+	case renderMarkdown:
+		c.serveMarkdown(w, r, res.file)
+	case asset:
+		http.ServeFileFS(w, r, c.content, res.file)
+	case redirect:
+		location := (&url.URL{Path: res.location}).EscapedPath()
+		http.Redirect(w, r, location, http.StatusMovedPermanently)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (c *contentHandler) serveMarkdown(w http.ResponseWriter, r *http.Request, name string) {
+	src, err := fs.ReadFile(c.content, name)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			http.NotFound(w, r)
+			return
+		}
+		slog.Error("read markdown", "name", name, "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	html, err := c.renderer.RenderPage(name, src)
+	if err != nil {
+		slog.Error("render markdown", "name", name, "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(html)
+}

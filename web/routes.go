@@ -18,7 +18,7 @@ func Routes(content fs.FS, style string) http.Handler {
 	)
 
 	mux.Handle("GET "+stylesPrefix, http.StripPrefix(stylesPrefix, http.FileServerFS(styles.FS)))
-	mux.Handle("GET /", newMarkdownHandler(content, renderer))
+	mux.Handle("GET /", newContentHandler(content, renderer))
 
 	return mux
 }
