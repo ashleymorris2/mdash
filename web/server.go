@@ -37,7 +37,7 @@ func (server *Server) Start(ctx context.Context) error {
 		return err
 	}
 
-	slog.Info(fmt.Sprintf("Server started: http://localhost%v", server.addr))
+	slog.Info(fmt.Sprintf("Server started: http://%v", server.addr))
 
 	errs := make(chan error, 1)
 	go func() {

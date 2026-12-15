@@ -2,12 +2,23 @@ package web
 
 import (
 	"io/fs"
+	"mdash/styles"
+	"mdash/templates"
 	"net/http"
 )
 
-func Routes(content fs.FS) http.Handler {
+const stylesPrefix = "/styles/"
+
+func Routes(content fs.FS, style string) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /", newMarkdownHandler(content))
+	renderer := templates.NewRenderer(
+		templates.Options{
+			Stylesheet: stylesPrefix + style + ".css",
+		},
+	)
+
+	mux.Handle("GET "+stylesPrefix, http.StripPrefix(stylesPrefix, http.FileServerFS(styles.FS)))
+	mux.Handle("GET /", newMarkdownHandler(content, renderer))
 
 	return mux
 }

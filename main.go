@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"mdash/styles"
 	"mdash/web"
 	"os"
 	"os/signal"
@@ -28,7 +29,7 @@ func runServer() error {
 	}
 	defer root.Close()
 
-	server := web.NewServer(*port, web.Routes(root.FS()))
+	server := web.NewServer(*port, web.Routes(root.FS(), styles.Default))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

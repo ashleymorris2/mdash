@@ -4,18 +4,22 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"mdash/templates"
 	"net/http"
 	"path"
 	"strings"
 )
 
-type markdownHandler struct {
-	content fs.FS
+type pageRenderer interface {
+	RenderPage(name string, src []byte) ([]byte, error)
 }
 
-func newMarkdownHandler(content fs.FS) http.Handler {
-	return &markdownHandler{content: content}
+type markdownHandler struct {
+	content  fs.FS
+	renderer pageRenderer
+}
+
+func newMarkdownHandler(content fs.FS, renderer pageRenderer) http.Handler {
+	return &markdownHandler{content: content, renderer: renderer}
 }
 
 func (m *markdownHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +35,7 @@ func (m *markdownHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	html, err := templates.RenderPage(name, src)
+	html, err := m.renderer.RenderPage(name, src)
 	if err != nil {
 		slog.Error("render markdown", "name", name, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)

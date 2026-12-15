@@ -25,11 +25,22 @@ var markdown = goldmark.New(
 )
 
 type page struct {
-	Title string
-	Body  template.HTML
+	Title      string
+	Body       template.HTML
+	Stylesheet string
 }
 
-func RenderPage(name string, src []byte) ([]byte, error) {
+type Options struct {
+	Stylesheet string // href for the page's <link rel="stylesheet">
+}
+
+type Renderer struct{ opts Options }
+
+func NewRenderer(opts Options) *Renderer {
+	return &Renderer{opts: opts}
+}
+
+func (r *Renderer) RenderPage(name string, src []byte) ([]byte, error) {
 	doc := markdown.Parser().Parse(text.NewReader(src))
 
 	var body bytes.Buffer
@@ -43,7 +54,7 @@ func RenderPage(name string, src []byte) ([]byte, error) {
 	}
 
 	var out bytes.Buffer
-	data := page{Title: title, Body: template.HTML(body.String())}
+	data := page{Title: title, Body: template.HTML(body.String()), Stylesheet: r.opts.Stylesheet}
 	if err := pageTemplate.Execute(&out, data); err != nil {
 		return nil, err
 	}
