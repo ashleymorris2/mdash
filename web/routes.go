@@ -2,8 +2,8 @@ package web
 
 import (
 	"io/fs"
+	"mdash/assets"
 	"mdash/markdown"
-	"mdash/styles"
 	"mdash/templates"
 	"net/http"
 )
@@ -21,17 +21,26 @@ func Routes(content fs.FS, style, codeTheme string) (http.Handler, error) {
 		return nil, err
 	}
 
+	// styles, err := fs.Sub(assets.FS, "styles")
+	// if err != nil {
+	// 	return nil, err
+	// }
+
 	renderer := templates.NewRenderer(
 		templates.Options{
 			Stylesheets: []string{
-				stylesPrefix + style + ".css",
+				assetsPrefix + "base.css",
 				highlightPath,
+				stylesPrefix + style + ".css",
+			},
+			Scripts: []string{
+				assetsPrefix + "js/theme-toggle.js",
 			},
 		},
 	)
 
 	mux := http.NewServeMux()
-	mux.Handle("GET "+stylesPrefix, http.StripPrefix(stylesPrefix, http.FileServerFS(styles.FS)))
+	mux.Handle("GET "+assetsPrefix, http.StripPrefix(assetsPrefix, http.FileServerFS(assets.FS)))
 	mux.Handle("GET "+highlightPath, newBytesHandler("text/css; charset=utf-8", highlightCSS))
 	mux.Handle("GET /", newContentHandler(content, renderer))
 

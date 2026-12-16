@@ -5,8 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"mdash/assets"
 	"mdash/markdown"
-	"mdash/styles"
 	"mdash/web"
 	"os"
 	"os/signal"
@@ -30,7 +30,7 @@ func runServer() error {
 	}
 	defer root.Close()
 
-	handler, err := web.Routes(root.FS(), styles.Default, markdown.DefaultHighlightTheme)
+	handler, err := web.Routes(root.FS(), assets.Default, markdown.DefaultHighlightTheme)
 	if err != nil {
 		return fmt.Errorf("create routes: %w", err)
 	}

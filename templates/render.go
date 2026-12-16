@@ -23,6 +23,7 @@ type page struct {
 // Options are the page settings fixed at startup.
 type Options struct {
 	Stylesheets []string // href for the page's <link rel="stylesheet">
+	Scripts     []string
 }
 
 // Renderer turns markdown files into complete HTML pages.

@@ -1,0 +1,16 @@
+:root {
+    --bg: light-dark(#ffffff, #15171c);
+    --fg: light-dark(#1d2127, #e4e6ea);
+    --muted: light-dark(#5b6470, #949ba5);
+    --accent: light-dark(#0b62c4, #5ba1f5);
+    --border: light-dark(#d5dae0, #343a44);
+    --surface: light-dark(#f4f6f8, #1d2128); /* code, table headers */
+
+    --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --measure: 80ch; /* max line length of body text */
+
+    --radius: 6px;
+    --radius-small: 4px;
+}

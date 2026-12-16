@@ -17,6 +17,7 @@ func TestRoutes(t *testing.T) {
 		"LICENSE":          file("MIT"),
 		".git/config":      file("secret"),
 		".mdash/fake.md":   file("# should never be served"),
+		"code.md":          file("```go\nfunc main() {}\n```\n"),
 	}
 	handler, err := Routes(content, "default", "github")
 	if err != nil {
@@ -27,31 +28,85 @@ func TestRoutes(t *testing.T) {
 		name         string
 		url          string
 		wantStatus   int
-		wantType     string // prefix of Content-Type; "" to skip
-		wantLocation string // "" to skip
-		wantBody     string // substring of body; "" to skip
+		wantType     string
+		wantLocation string
+		wantBody     string
 	}{
-		{name: "home page links the default stylesheet", url: "/",
-			wantStatus: http.StatusOK, wantType: "text/html",
-			wantBody: `href="/_mdash/styles/default.css"`},
-		{name: "default stylesheet is served", url: "/_mdash/styles/default.css",
-			wantStatus: http.StatusOK, wantType: "text/css"},
-		{name: "unknown stylesheet is not found", url: "/_mdash/styles/nope.css",
-			wantStatus: http.StatusNotFound},
-		{name: "old styles prefix is gone", url: "/styles/default.css",
-			wantStatus: http.StatusNotFound},
-		{name: "content cannot appear under the assets prefix", url: "/_mdash/fake",
-			wantStatus: http.StatusNotFound},
-		{name: "hidden files are not served", url: "/.git/config",
-			wantStatus: http.StatusNotFound},
-		{name: "directory redirects to trailing slash", url: "/docs",
-			wantStatus: http.StatusMovedPermanently, wantLocation: "/docs/"},
-		{name: "redirect location is escaped", url: "/my%20docs",
-			wantStatus: http.StatusMovedPermanently, wantLocation: "/my%20docs/"},
-		{name: "image asset is served", url: "/img/a.png",
-			wantStatus: http.StatusOK, wantType: "image/png"},
-		{name: "non-asset file is not served", url: "/LICENSE",
-			wantStatus: http.StatusNotFound},
+		{
+			name:       "home page links the highlight stylesheet",
+			url:        "/",
+			wantStatus: http.StatusOK,
+			wantBody:   `href="/_mdash/highlight.css"`,
+		},
+		{
+			name:       "highlight stylesheet is served as CSS",
+			url:        "/_mdash/highlight.css",
+			wantStatus: http.StatusOK,
+			wantType:   "text/css",
+			wantBody:   "@layer highlight",
+		},
+		{
+			name:       "code blocks are highlighted with classes",
+			url:        "/code",
+			wantStatus: http.StatusOK,
+			wantBody:   `<span class="kd">func</span>`,
+		},
+		{
+			name:       "home page links the default stylesheet",
+			url:        "/",
+			wantStatus: http.StatusOK,
+			wantType:   "text/html",
+			wantBody:   `href="/_mdash/styles/default.css"`,
+		},
+		{
+			name:       "default stylesheet is served",
+			url:        "/_mdash/styles/default.css",
+			wantStatus: http.StatusOK,
+			wantType:   "text/css",
+		},
+		{
+			name:       "unknown stylesheet is not found",
+			url:        "/_mdash/styles/nope.css",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "old styles prefix is gone",
+			url:        "/styles/default.css",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "content cannot appear under the assets prefix",
+			url:        "/_mdash/fake",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "hidden files are not served",
+			url:        "/.git/config",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:         "directory redirects to trailing slash",
+			url:          "/docs",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/docs/",
+		},
+		{
+			name:         "redirect location is escaped",
+			url:          "/my%20docs",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/my%20docs/",
+		},
+		{
+			name:       "image asset is served",
+			url:        "/img/a.png",
+			wantStatus: http.StatusOK,
+			wantType:   "image/png",
+		},
+		{
+			name:       "non-asset file is not served",
+			url:        "/LICENSE",
+			wantStatus: http.StatusNotFound,
+		},
 	}
 
 	for _, tt := range tests {

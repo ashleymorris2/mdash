@@ -3,12 +3,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+        try {
+            const theme = localStorage.getItem("mdash-theme");
+            if (theme === "light" || theme === "dark") {
+                document.documentElement.dataset.theme = theme;
+            }
+        } catch {
+        }
+    </script>
     {{- range .Stylesheets }}
         <link rel="stylesheet" href="{{ . }}">
+    {{- end }}
+    {{- range .Scripts }}
+        <script src="{{ . }}" defer></script>
     {{- end }}
     <title>{{ .Title }}</title>
 </head>
 <body>
+<button type="button" class="theme-toggle" data-theme-toggle hidden></button>
 {{ .Body }}
 </body>
 </html>
