@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 
+	alert "github.com/yuin/goldmark-alert"
 	"github.com/yuin/goldmark/v2/ast"
 	"github.com/yuin/goldmark/v2/extension"
 	"github.com/yuin/goldmark/v2/parser"
@@ -13,12 +14,20 @@ import (
 const DefaultHighlightTheme = "github"
 
 var p = parser.New(
-	parser.WithExtensions(extension.NewGFMParser(), highlightParser()),
+	parser.WithExtensions(
+		extension.NewGFMParser(),
+		alert.NewParser(),
+		highlightParser(),
+	),
 	parser.WithAutoHeadingID(),
 )
 
 var r = html.New(
-	html.WithExtensions(extension.NewGFMHTMLRenderer(), highlightRenderer()),
+	html.WithExtensions(
+		extension.NewGFMHTMLRenderer(),
+		alert.NewHTMLRenderer(),
+		highlightRenderer(),
+	),
 )
 
 // Render converts src to HTML. title is the text of the document's first

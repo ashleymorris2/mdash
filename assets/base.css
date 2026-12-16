@@ -49,12 +49,14 @@
         border-top: 1px solid var(--border);
     }
 
-    /* --- Code --- */
+    /* ---
+        Code
+    --- */
     code {
         padding: .1em .35em;
         border-radius: var(--radius-small);
         background: var(--surface);
-        font-family: var(--font-mono);
+        font-family: var(--font-mono), monospace;
         font-size: .9em;
     }
 
@@ -72,7 +74,9 @@
         font-size: .875rem;
     }
 
-    /* --- Tables & quotes --- */
+    /* ---
+        Tables & quotes
+    --- */
     table {
         border-collapse: collapse;
     }
@@ -93,7 +97,9 @@
         color: var(--muted);
     }
 
-    /* --- mdash UI: theme toggle --- */
+    /* ---
+        mdash UI: theme toggle
+    --- */
     .theme-toggle {
         position: fixed;
         top: 1rem;
@@ -115,5 +121,52 @@
     .theme-toggle:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
+    }
+
+    /* ---
+        mdash UI: callouts
+    --- */
+    .markdown-alert {
+        --callout-accent: var(--surface);
+
+        padding: var(--spacing) var(--spacing-large);
+        border: 1px solid color-mix(in oklab, var(--callout-accent) 30%, transparent);
+        border-radius: var(--radius-small) var(--radius) var(--radius) var(--radius-small);
+        border-left: var(--spacing-small) solid var(--callout-accent);
+        margin-bottom: var(--spacing-large);
+        background: color-mix(in oklab, var(--callout-accent) 12%, var(--surface));
+
+        .markdown-alert-title {
+            align-items: center;
+            display: flex;
+            line-height: 1;
+            color: var(--callout-accent);
+            font-weight: 500;
+
+            .markdown-icon {
+                margin-right: var(--spacing);
+                fill: currentColor;
+            }
+        }
+    }
+
+    .markdown-alert.markdown-alert-note {
+       --callout-accent: var(--info);
+    }
+
+    .markdown-alert.markdown-alert-warning {
+        --callout-accent: var(--warning);
+    }
+
+    .markdown-alert.markdown-alert-tip {
+        --callout-accent: var(--success);
+    }
+
+    .markdown-alert.markdown-alert-important {
+        --callout-accent: var(--emphasis);
+    }
+
+    .markdown-alert.markdown-alert-caution {
+        --callout-accent: var(--danger);
     }
 }
