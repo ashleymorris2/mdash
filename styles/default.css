@@ -11,7 +11,7 @@
     --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --measure: 70ch; /* max line length of body text */
+    --measure: 80ch; /* max line length of body text */
     --radius: 6px;
 }
 

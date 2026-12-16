@@ -10,6 +10,8 @@ import (
 	"github.com/yuin/goldmark/v2/renderer/html"
 )
 
+const DefaultHighlightTheme = "github"
+
 var p = parser.New(
 	parser.WithExtensions(extension.NewGFMParser(), highlightParser()),
 	parser.WithAutoHeadingID(),

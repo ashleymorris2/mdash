@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"mdash/markdown"
 	"mdash/styles"
 	"mdash/web"
 	"os"
@@ -29,7 +30,12 @@ func runServer() error {
 	}
 	defer root.Close()
 
-	server := web.NewServer(*port, web.Routes(root.FS(), styles.Default))
+	handler, err := web.Routes(root.FS(), styles.Default, markdown.DefaultHighlightTheme)
+	if err != nil {
+		return fmt.Errorf("create routes: %w", err)
+	}
+
+	server := web.NewServer(*port, handler)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

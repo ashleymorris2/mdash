@@ -18,7 +18,10 @@ func TestRoutes(t *testing.T) {
 		".git/config":      file("secret"),
 		".mdash/fake.md":   file("# should never be served"),
 	}
-	handler := Routes(content, "default")
+	handler, err := Routes(content, "default", "github")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name         string
