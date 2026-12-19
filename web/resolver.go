@@ -102,7 +102,7 @@ func isHidden(name string) bool {
 		return false
 	}
 
-	for _, elem := range strings.Split(name, "/") {
+	for elem := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(elem, ".") {
 			return true
 		}
@@ -115,8 +115,12 @@ func isReserved(name string) bool {
 	return strings.Split(name, "/")[0] == "_mdash"
 }
 
+// isMarkdown reports whether name is a markdown page. Only the lowercase
+// ".md" extension counts, so every page's URL can drop it: the resolver
+// adds ".md" back to extensionless paths, which would miss "Notes.MD" on
+// a case-sensitive filesystem.
 func isMarkdown(name string) bool {
-	return strings.EqualFold(path.Ext(name), ".md")
+	return path.Ext(name) == ".md"
 }
 
 // allowedExts are the non-markdown files served as-is: the images a document

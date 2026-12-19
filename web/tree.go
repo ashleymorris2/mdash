@@ -31,18 +31,28 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 				return err
 			}
 
-			if p == "." || isHidden(p) {
+			if p == "." {
 				return nil
 			}
 
-			parentNode := dirs[path.Dir(p)]
-			newNode := &Node{Title: buildTitle(path.Base(p)), URL: buildURL(p, d.IsDir()), Dir: d.IsDir()}
+			hidden := isHidden(p)
+			isDir := d.IsDir()
 
-			if d.IsDir() {
-				dirs[p] = newNode
+			switch {
+			case hidden && isDir:
+				return fs.SkipDir // don't walk into it at all
+			case hidden || (!isDir && !isMarkdown(p)):
+				return nil // skip
 			}
 
-			parentNode.Children = append(parentNode.Children, newNode)
+			parentNode := dirs[path.Dir(p)]
+			node := &Node{Title: buildTitle(path.Base(p), isDir), URL: buildURL(p, isDir), Dir: isDir}
+
+			if isDir {
+				dirs[p] = node
+			}
+
+			parentNode.Children = append(parentNode.Children, node)
 
 			return nil
 		},
@@ -58,14 +68,19 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 	return root, nil
 }
 
-func buildTitle(s string) string {
+func buildTitle(s string, isDir bool) string {
+
+	if isDir {
+		return s
+	}
 	return strings.TrimSuffix(s, ".md")
 }
 
 func buildURL(s string, isDir bool) string {
-	s = "/" + strings.TrimSuffix(s, ".md")
+	s = "/" + s
 	if isDir {
 		return s + "/"
 	}
+	s = strings.TrimSuffix(s, ".md")
 	return s
 }

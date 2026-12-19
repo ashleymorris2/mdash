@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"io/fs"
 	"reflect"
 	"strings"
 	"testing"
@@ -9,45 +10,208 @@ import (
 )
 
 func TestBuildTree(t *testing.T) {
-	tests := []struct {
+	type testcase struct {
 		name  string
 		files fstest.MapFS
 		want  *Node
-	}{
+	}
+
+	filtering := []testcase{
 		{
 			name:  "markdown files at the root become leaves without .md",
 			files: fstest.MapFS{"a.md": file(""), "b.md": file("")},
-			want: &Node{
-				URL: "/",
-				Dir: true,
-				Children: []*Node{
-					{Title: "a", URL: "/a"},
-					{Title: "b", URL: "/b"},
-				},
+			want: root(
+				page("a", "/a"),
+				page("b", "/b"),
+			),
+		},
+		{
+			name: "hidden files and directories are ignored",
+			files: fstest.MapFS{
+				".git/config": file(""),
+				".notes/x.md": file(""),
+				".draft.md":   file(""),
+				"a.md":        file(""),
 			},
+			want: root(
+				page("a", "/a"),
+			),
+		},
+		{
+			name:  "non-markdown files are ignored",
+			files: fstest.MapFS{"a.md": file(""), "logo.png": file(""), "notes.txt": file("")},
+			want: root(
+				page("a", "/a"),
+			),
+		},
+		{
+			name:  "uppercase .MD files are not markdown and are ignored",
+			files: fstest.MapFS{"GUIDE.MD": file(""), "a.md": file("")},
+			want: root(
+				page("a", "/a"),
+			),
 		},
 	}
 
-	for _, tt := range tests {
+	indexing := []testcase{
+		{
+			name:  "root index page is not listed",
+			files: fstest.MapFS{"index.md": file(""), "a.md": file("")},
+			want: root(
+				page("a", "/a"),
+			),
+		},
+		{
+			name:  "directory index page is folded into the directory link",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs/setup.md": file("")},
+			want: root(
+				dir(
+					"docs", "/docs/",
+					page("setup", "/docs/setup"),
+				),
+			),
+		},
+		{
+			name:  "only the index page findIndex picks is hidden",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs/README.md": file("")},
+			want: root(
+				dir(
+					"docs", "/docs/",
+					page("README", "/docs/README"),
+				),
+			),
+		},
+		{
+			name:  "directory containing only an index page is kept",
+			files: fstest.MapFS{"docs/index.md": file("")},
+			want: root(
+				dir("docs", "/docs/"),
+			),
+		},
+	}
+
+	directories := []testcase{
+		{
+			name:  "nested directories get trailing-slash URLs",
+			files: fstest.MapFS{"a/b/c.md": file("")},
+			want: root(
+				dir(
+					"a", "/a/",
+					dir(
+						"b", "/a/b/",
+						page("c", "/a/b/c"),
+					),
+				),
+			),
+		},
+		{
+			name:  "directory named like a markdown file keeps its .md",
+			files: fstest.MapFS{"notes.md/x.md": file("")},
+			want: root(
+				dir(
+					"notes.md", "/notes.md/",
+					page("x", "/notes.md/x"),
+				),
+			),
+		},
+	}
+
+	pruning := []testcase{
+		{
+			name:  "empty directories are pruned",
+			files: fstest.MapFS{"a.md": file(""), "empty": &fstest.MapFile{Mode: fs.ModeDir}},
+			want: root(
+				page("a", "/a"),
+			),
+		},
+		{
+			name:  "directories containing no markdown are pruned",
+			files: fstest.MapFS{"a.md": file(""), "imgs/logo.png": file("")},
+			want: root(
+				page("a", "/a"),
+			),
+		},
+	}
+
+	ordering := []testcase{
+		{
+			name: "entries are sorted alphabetically, ignoring case",
+			files: fstest.MapFS{
+				"b.md":     file(""),
+				"Z.md":     file(""),
+				"a.md":     file(""),
+				"dir/B.md": file(""),
+				"dir/a.md": file(""),
+			},
+			want: root(
+				page("a", "/a"),
+				page("b", "/b"),
+				dir(
+					"dir", "/dir/",
+					page("a", "/dir/a"),
+					page("B", "/dir/B"),
+				),
+				page("Z", "/Z"),
+			),
+		},
+	}
+
+	testgroups := []struct {
+		name  string
+		tests []testcase
+	}{
+		{"filtering", filtering},
+		{"index pages", indexing},
+		{"directories", directories},
+		{"pruning", pruning},
+		{"ordering", ordering},
+	}
+
+	for _, g := range testgroups {
 		t.Run(
-			tt.name, func(t *testing.T) {
-				got, err := BuildTree(tt.files)
-				if err != nil {
-					t.Fatalf("BuildTree: unexpected error: %v", err)
-				}
-				if !reflect.DeepEqual(got, tt.want) {
-					t.Errorf("BuildTree\n got %+v\nwant %+v", dumpTree(got), dumpTree(tt.want))
+			g.name, func(t *testing.T) {
+				for _, tt := range g.tests {
+					t.Run(
+						tt.name, func(t *testing.T) {
+							got, err := BuildTree(tt.files)
+							if err != nil {
+								t.Fatalf("BuildTree: unexpected error: %v", err)
+							}
+							if !reflect.DeepEqual(got, tt.want) {
+								t.Errorf("BuildTree\ngot:\n%s\nwant:\n%s", dumpTree(got), dumpTree(tt.want))
+							}
+						},
+					)
 				}
 			},
 		)
 	}
+
+}
+
+func root(children ...*Node) *Node {
+	return &Node{URL: "/", Dir: true, Children: children}
+}
+
+func dir(title, url string, children ...*Node) *Node {
+	return &Node{Title: title, URL: url, Dir: true, Children: children}
+}
+
+func page(title, url string) *Node {
+	return &Node{Title: title, URL: url}
 }
 
 func dumpTree(n *Node) string {
 	var b strings.Builder
 	var walk func(n *Node, depth int)
 	walk = func(n *Node, depth int) {
-		_, _ = fmt.Fprintf(&b, "%s%s %s\n", strings.Repeat("  ", depth), n.Title, n.URL)
+
+		title := ""
+		if n.Title != "" {
+			title = fmt.Sprintf("Title: %s, ", n.Title)
+		}
+
+		_, _ = fmt.Fprintf(&b, "%s{%sURL: %s}\n", strings.Repeat("    ", depth), title, n.URL)
 		for _, c := range n.Children {
 			walk(c, depth+1)
 		}

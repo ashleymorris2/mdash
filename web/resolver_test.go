@@ -74,10 +74,10 @@ func TestResolve(t *testing.T) {
 			want:  resolution{action: renderMarkdown, file: "notes.md"},
 		},
 		{
-			name:  "uppercase .MD extension serves the file",
+			name:  "uppercase .MD extension is not markdown",
 			files: fstest.MapFS{"Notes.MD": file("")},
 			url:   "/Notes.MD",
-			want:  resolution{action: renderMarkdown, file: "Notes.MD"},
+			want:  resolution{action: missing},
 		},
 		{
 			name:  "nested extensionless url serves matching .md file",
