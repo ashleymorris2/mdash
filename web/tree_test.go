@@ -144,13 +144,13 @@ func TestBuildTree(t *testing.T) {
 				"dir/a.md": file(""),
 			},
 			want: root(
-				page("a", "/a"),
-				page("b", "/b"),
 				dir(
 					"dir", "/dir/",
 					page("a", "/dir/a"),
 					page("B", "/dir/B"),
 				),
+				page("a", "/a"),
+				page("b", "/b"),
 				page("Z", "/Z"),
 			),
 		},
@@ -186,15 +186,14 @@ func TestBuildTree(t *testing.T) {
 			},
 		)
 	}
-
 }
 
 func root(children ...*Node) *Node {
-	return &Node{URL: "/", Dir: true, Children: children}
+	return &Node{URL: "/", IsDir: true, Children: children}
 }
 
 func dir(title, url string, children ...*Node) *Node {
-	return &Node{Title: title, URL: url, Dir: true, Children: children}
+	return &Node{Title: title, URL: url, IsDir: true, Children: children}
 }
 
 func page(title, url string) *Node {

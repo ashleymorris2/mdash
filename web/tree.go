@@ -3,6 +3,7 @@ package web
 import (
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -14,15 +15,15 @@ type Node struct {
 	// URL is the path the node links to.
 	URL string
 
-	// Dir reports whether this node is a directory.
-	Dir bool
+	// IsDir reports whether this node is a directory.
+	IsDir bool
 
 	// Children holds the directory's visible contents:
 	Children []*Node
 }
 
 func BuildTree(fsys fs.FS) (*Node, error) {
-	root := &Node{URL: "/", Dir: true}
+	root := &Node{URL: "/", IsDir: true}
 	dirs := map[string]*Node{".": root} // map of directory paths to nodes
 
 	err := fs.WalkDir(
@@ -31,22 +32,35 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 				return err
 			}
 
+			// root node has already been added to the tree so skip it
 			if p == "." {
 				return nil
 			}
 
+			// applies to files and directories
 			hidden := isHidden(p)
+
+			// cache directory status
 			isDir := d.IsDir()
+
+			// p is a file that isn't markdown
+			notMarkdown := !isDir && !isMarkdown(p)
 
 			switch {
 			case hidden && isDir:
-				return fs.SkipDir // don't walk into it at all
-			case hidden || (!isDir && !isMarkdown(p)):
-				return nil // skip
+				// hidden directories are skipped from traversing
+				return fs.SkipDir
+			case hidden || notMarkdown:
+				// also skip all hidden and non-markdown files
+				return nil
 			}
 
 			parentNode := dirs[path.Dir(p)]
-			node := &Node{Title: buildTitle(path.Base(p), isDir), URL: buildURL(p, isDir), Dir: isDir}
+			node := &Node{
+				Title: buildTitle(path.Base(p), isDir),
+				URL:   buildURL(p, isDir),
+				IsDir: isDir,
+			}
 
 			if isDir {
 				dirs[p] = node
@@ -62,14 +76,12 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 		return nil, err
 	}
 
-	// todo prune empty dirs
-	// todo sort alphabetically
+	finish(root)
 
 	return root, nil
 }
 
 func buildTitle(s string, isDir bool) string {
-
 	if isDir {
 		return s
 	}
@@ -83,4 +95,34 @@ func buildURL(s string, isDir bool) string {
 	}
 	s = strings.TrimSuffix(s, ".md")
 	return s
+}
+
+// finish recursively traverses the tree and performs cleanup and sorting
+func finish(n *Node) {
+	for _, c := range n.Children {
+		finish(c)
+	}
+
+	// remove empty children
+	n.Children = slices.DeleteFunc(n.Children, isEmptyDir)
+	if len(n.Children) == 0 {
+		n.Children = nil
+	}
+
+	// todo sort alphabetically
+	slices.SortFunc(n.Children, byTitle)
+}
+
+func byTitle(a *Node, b *Node) int {
+	if a.IsDir && !b.IsDir {
+		return -1
+	}
+	if !a.IsDir && b.IsDir {
+		return 1
+	}
+	return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+}
+
+func isEmptyDir(node *Node) bool {
+	return node.IsDir && len(node.Children) == 0
 }
