@@ -6,12 +6,10 @@ package content
 import (
 	"errors"
 	"io/fs"
+	"mdash/internal/set"
 	"path"
 	"strings"
 )
-
-// indexNames are the files that stand in for a directory, in priority order.
-var indexNames = []string{"index.md", "README.md", "readme.md"}
 
 // isHidden returns true if name is a hidden file or directory.
 // Prevents displaying contents of .git, .env, etc...
@@ -41,6 +39,23 @@ func isMarkdown(name string) bool {
 func isReserved(name string) bool {
 	return strings.Split(name, "/")[0] == "_mdash"
 }
+
+// allowedExtensions are the non-markdown files served as-is: the images a document
+// can embed. Everything else in the content directory stays private.
+var allowedExtensions = set.New(
+	".png", ".jpg", ".jpeg", ".gif",
+	".svg", ".webp", ".avif", ".ico",
+)
+
+// isAsset reports whether name has one of the allowed image extensions.
+// Unlike isMarkdown it ignores case, so "photo.JPG" is served: asset URLs
+// always keep their extension, so case never has to be guessed back.
+func isAsset(name string) bool {
+	return allowedExtensions.Has(strings.ToLower(path.Ext(name)))
+}
+
+// indexNames are the files that stand in for a directory, in priority order.
+var indexNames = []string{"index.md", "README.md", "readme.md"}
 
 // findIndex returns the path of dir's index page or "" if there is none.
 // It is the single rule for which file stands in for a directory, used by

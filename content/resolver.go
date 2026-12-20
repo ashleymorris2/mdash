@@ -4,26 +4,39 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"mdash/internal/set"
 	"path"
 	"strings"
 )
 
+// Type is what a URL path resolves to, the web layer decides how to respond based on the Type it receives.
 type Type int
 
 const (
-	Missing  Type = iota
-	Page          // render File as a markdown page
-	Asset         // serve File as-is via the file server
-	Redirect      // send the client to Location (adds a trailing slash)
+	// Missing means there is nothing to serve: the file doesn't exist, or
+	// it exists but isn't served (hidden, reserved, or not an allowed type).
+	// The two cases are deliberately the same, so a response never reveals
+	// that a private file such as .env exists.
+	//
+	// It is the zero value, so an unset Resolution is safely Missing.
+	Missing Type = iota
+
+	// Page is a markdown file, in File, to render as HTML.
+	Page
+
+	// Asset is a file, in File, to serve unchanged: an image a page embeds.
+	Asset
+
+	// Redirect sends the client to Location: a directory requested without
+	// its trailing slash.
+	Redirect
 )
 
-func (k Type) String() string {
-	switch k {
+func (t Type) String() string {
+	switch t {
 	case Missing:
 		return "missing"
 	case Page:
-		return "renderMarkdown"
+		return "page"
 	case Asset:
 		return "asset"
 	case Redirect:
@@ -33,6 +46,8 @@ func (k Type) String() string {
 	}
 }
 
+// Resolution is the result of Resolve: what a URL path refers to, and the
+// file or location that goes with it.
 type Resolution struct {
 	Type Type
 
@@ -48,10 +63,16 @@ type Resolution struct {
 }
 
 func (r Resolution) String() string {
-	return fmt.Sprintf("{kind:%v name:%q target:%q}", r.Type, r.File, r.Location)
+	return fmt.Sprintf("{type:%v file:%q location:%q}", r.Type, r.File, r.Location)
 }
 
 // Resolve maps a URL path to what should be served from fsys.
+//
+// Hidden and reserved paths are always Missing. Otherwise an existing
+// directory serves its index page, a .md or image path serves that file,
+// and any other path is tried as a page with ".md" added, which is what
+// gives pages their extensionless URLs ("/guides/setup" → guides/setup.md).
+//
 // It returns an error only for unexpected filesystem failures (→ 500).
 func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
 	name := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
@@ -92,17 +113,15 @@ func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
 	}
 }
 
-// allowedExts are the non-markdown files served as-is: the images a document
-// can embed. Everything else in the content directory stays private.
-var allowedExts = set.New(
-	".png", ".jpg", ".jpeg", ".gif",
-	".svg", ".webp", ".avif", ".ico",
-)
-
-func isAsset(name string) bool {
-	return allowedExts.Has(strings.ToLower(path.Ext(name)))
-}
-
+// resolveDir resolves a path that names an existing directory.
+//
+// A directory requested without a trailing slash is redirected to add one,
+// so relative links in its index page ("setup", "img/a.png") resolve
+// inside the directory rather than beside it. The root is exempt: its URL
+// is always "/".
+//
+// Otherwise it serves the index page findIndex picks, or Missing if there
+// is none: mdash doesn't generate directory listings.
 func resolveDir(fsys fs.FS, dir, urlPath string) (Resolution, error) {
 	if dir != "." && !strings.HasSuffix(urlPath, "/") {
 		return Resolution{Type: Redirect, Location: urlPath + "/"}, nil
@@ -117,6 +136,10 @@ func resolveDir(fsys fs.FS, dir, urlPath string) (Resolution, error) {
 	return Resolution{Type: Page, File: index}, nil
 }
 
+// resolveFile resolves an extensionless URL path to the page name, which
+// is the path with ".md" added. It is Missing if there is no such file, or
+// if name is a directory: a directory called "notes.md" isn't the page
+// for "/notes".
 func resolveFile(fsys fs.FS, name string) (Resolution, error) {
 	info, err := fs.Stat(fsys, name)
 	switch {
