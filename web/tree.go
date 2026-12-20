@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"io/fs"
 	"path"
 	"slices"
@@ -18,13 +19,29 @@ type Node struct {
 	// IsDir reports whether this node is a directory.
 	IsDir bool
 
-	// Children holds the directory's visible contents:
+	// HasIndex reports whether a directory's URL serves a page: its index
+	// file, as chosen by findIndex. Directories without one are shown as
+	// labels, not links. Always false for pages.
+	HasIndex bool
+
+	// Children holds a directory's visible entries, sorted. Nil for pages.
 	Children []*Node
 }
 
 func BuildTree(fsys fs.FS) (*Node, error) {
 	root := &Node{URL: "/", IsDir: true}
-	dirs := map[string]*Node{".": root} // map of directory paths to nodes
+
+	// map of directory paths to nodes
+	dirs := map[string]*Node{".": root}
+
+	// indexes holds the index file of each directory visited so far. The index
+	// is reached through its directory's URL, so it isn't listed as a page.
+	indexes := map[string]bool{}
+
+	// The walk never visits "." itself, so check the root's index up front.
+	if err := markIndex(fsys, ".", root, indexes); err != nil {
+		return nil, err
+	}
 
 	err := fs.WalkDir(
 		fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -37,21 +54,25 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 				return nil
 			}
 
-			// applies to files and directories
+			// true when p is a hidden file or directory
 			hidden := isHidden(p)
 
 			// cache directory status
 			isDir := d.IsDir()
 
-			// p is a file that isn't markdown
+			// true if p is a file that isn't markdown
 			notMarkdown := !isDir && !isMarkdown(p)
 
 			switch {
-			case hidden && isDir:
-				// hidden directories are skipped from traversing
+			case isDir && (hidden || isReserved(p)):
+				// hidden directories, and the _mdash directory the resolver
+				// refuses to serve, are skipped from traversing
 				return fs.SkipDir
 			case hidden || notMarkdown:
-				// also skip all hidden and non-markdown files
+				// skip all hidden or non-markdown files
+				return nil
+			case indexes[p]:
+				// a directory's index page is reached through the directory
 				return nil
 			}
 
@@ -64,10 +85,11 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 
 			if isDir {
 				dirs[p] = node
+				if err := markIndex(fsys, p, node, indexes); err != nil {
+					return err
+				}
 			}
-
 			parentNode.Children = append(parentNode.Children, node)
-
 			return nil
 		},
 	)
@@ -79,6 +101,21 @@ func BuildTree(fsys fs.FS) (*Node, error) {
 	finish(root)
 
 	return root, nil
+}
+
+// markIndex looks up dir's index page with findIndex, the same rule the
+// resolver uses. If there is one, it sets node.HasIndex and adds the index
+// file to the indexes map so the walk doesn't also list it as a page.
+func markIndex(fsys fs.FS, dir string, node *Node, indexes map[string]bool) error {
+	index, err := findIndex(fsys, dir)
+	if err != nil {
+		return err
+	}
+	if index != "" {
+		node.HasIndex = true
+		indexes[index] = true
+	}
+	return nil
 }
 
 func buildTitle(s string, isDir bool) string {
@@ -109,8 +146,11 @@ func finish(n *Node) {
 		n.Children = nil
 	}
 
-	// todo sort alphabetically
 	slices.SortFunc(n.Children, byTitle)
+}
+
+func isEmptyDir(node *Node) bool {
+	return node.IsDir && len(node.Children) == 0 && !node.HasIndex
 }
 
 func byTitle(a *Node, b *Node) int {
@@ -120,9 +160,10 @@ func byTitle(a *Node, b *Node) int {
 	if !a.IsDir && b.IsDir {
 		return 1
 	}
-	return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
-}
 
-func isEmptyDir(node *Node) bool {
-	return node.IsDir && len(node.Children) == 0
+	// sort by title case-insensitive first, then fallback to case-sensitive if they match
+	return cmp.Or(
+		strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)),
+		strings.Compare(a.Title, b.Title),
+	)
 }

@@ -51,41 +51,82 @@ func TestBuildTree(t *testing.T) {
 				page("a", "/a"),
 			),
 		},
+		{
+			name: "reserved _mdash directory is ignored",
+			files: fstest.MapFS{
+				"_mdash/x.md":   file(""),
+				"_mdash.md":     file(""), // only the directory is reserved
+				"a/_mdash/y.md": file(""), // only at the root
+			},
+			want: root(
+				dir(
+					"a", "/a/",
+					dir(
+						"_mdash", "/a/_mdash/",
+						page("y", "/a/_mdash/y"),
+					),
+				),
+				page("_mdash", "/_mdash"),
+			),
+		},
 	}
 
 	indexing := []testcase{
 		{
 			name:  "root index page is not listed",
 			files: fstest.MapFS{"index.md": file(""), "a.md": file("")},
-			want: root(
+			want: indexed(root(
 				page("a", "/a"),
-			),
+			)),
 		},
 		{
 			name:  "directory index page is folded into the directory link",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs/setup.md": file("")},
 			want: root(
-				dir(
+				indexed(dir(
 					"docs", "/docs/",
 					page("setup", "/docs/setup"),
-				),
+				)),
 			),
 		},
 		{
 			name:  "only the index page findIndex picks is hidden",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs/README.md": file("")},
 			want: root(
-				dir(
+				indexed(dir(
 					"docs", "/docs/",
 					page("README", "/docs/README"),
-				),
+				)),
 			),
 		},
 		{
 			name:  "directory containing only an index page is kept",
 			files: fstest.MapFS{"docs/index.md": file("")},
 			want: root(
-				dir("docs", "/docs/"),
+				indexed(dir("docs", "/docs/")),
+			),
+		},
+		{
+			name: "directory without an index page has no index",
+			files: fstest.MapFS{
+				"guides/a.md":       file(""),
+				"guides/index.md/x": file(""), // a directory, not an index page
+			},
+			want: root(
+				dir(
+					"guides", "/guides/",
+					page("a", "/guides/a"),
+				),
+			),
+		},
+		{
+			name: "index-only directory keeps HasIndex when its subdirectories are pruned",
+			files: fstest.MapFS{
+				"docs/index.md":     file(""),
+				"docs/drafts/a.png": file(""),
+			},
+			want: root(
+				indexed(dir("docs", "/docs/")),
 			),
 		},
 	}
@@ -200,6 +241,12 @@ func page(title, url string) *Node {
 	return &Node{Title: title, URL: url}
 }
 
+// indexed marks a directory node as having an index page.
+func indexed(n *Node) *Node {
+	n.HasIndex = true
+	return n
+}
+
 func dumpTree(n *Node) string {
 	var b strings.Builder
 	var walk func(n *Node, depth int)
@@ -210,7 +257,12 @@ func dumpTree(n *Node) string {
 			title = fmt.Sprintf("Title: %s, ", n.Title)
 		}
 
-		_, _ = fmt.Fprintf(&b, "%s{%sURL: %s}\n", strings.Repeat("    ", depth), title, n.URL)
+		index := ""
+		if n.HasIndex {
+			index = ", HasIndex"
+		}
+
+		_, _ = fmt.Fprintf(&b, "%s{%sURL: %s%s}\n", strings.Repeat("    ", depth), title, n.URL, index)
 		for _, c := range n.Children {
 			walk(c, depth+1)
 		}
