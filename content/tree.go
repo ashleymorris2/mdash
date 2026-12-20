@@ -1,4 +1,4 @@
-package web
+package content
 
 import (
 	"cmp"
@@ -28,7 +28,7 @@ type Node struct {
 	Children []*Node
 }
 
-func BuildTree(fsys fs.FS) (*Node, error) {
+func Tree(fsys fs.FS) (*Node, error) {
 	root := &Node{URL: "/", IsDir: true}
 
 	// map of directory paths to nodes

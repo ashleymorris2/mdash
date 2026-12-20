@@ -1,4 +1,7 @@
-package web
+// Package content decides what a content directory contains and where it
+// lives: which files are pages, which URL each is served at (Resolve), and
+// how they are grouped for navigation (Tree). It knows nothing about HTTP.
+package content
 
 import (
 	"errors"
@@ -53,5 +56,6 @@ func findIndex(fsys fs.FS, dir string) (string, error) {
 			return "", err
 		}
 	}
+
 	return "", nil
 }

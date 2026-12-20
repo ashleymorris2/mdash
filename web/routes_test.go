@@ -8,6 +8,8 @@ import (
 	"testing/fstest"
 )
 
+func file(data string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(data)} }
+
 func TestRoutes(t *testing.T) {
 	content := fstest.MapFS{
 		"index.md":         file("# Home"),

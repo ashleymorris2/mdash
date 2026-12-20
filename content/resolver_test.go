@@ -1,4 +1,4 @@
-package web
+package content
 
 import (
 	"testing"
@@ -12,32 +12,32 @@ func TestResolve(t *testing.T) {
 		name  string
 		files fstest.MapFS
 		url   string
-		want  resolution
+		want  Resolution
 	}{
 		// --- default page priority ---
 		{
 			name:  "index.md is served when navigating to /",
 			files: fstest.MapFS{"index.md": file("# Home")},
 			url:   "/",
-			want:  resolution{action: renderMarkdown, file: "index.md"},
+			want:  Resolution{Type: Page, File: "index.md"},
 		},
 		{
 			name:  "index.md is preferred over README.md",
 			files: fstest.MapFS{"index.md": file(""), "README.md": file("")},
 			url:   "/",
-			want:  resolution{action: renderMarkdown, file: "index.md"},
+			want:  Resolution{Type: Page, File: "index.md"},
 		},
 		{
 			name:  "README.md is preferred over readme.md",
 			files: fstest.MapFS{"README.md": file(""), "readme.md": file("")},
 			url:   "/",
-			want:  resolution{action: renderMarkdown, file: "README.md"},
+			want:  Resolution{Type: Page, File: "README.md"},
 		},
 		{
 			name:  "directory named index.md is not used as a default page",
 			files: fstest.MapFS{"docs/index.md/x.md": file("")},
 			url:   "/docs/",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 
 		// --- trailing-slash redirects ---
@@ -45,25 +45,25 @@ func TestResolve(t *testing.T) {
 			name:  "directory without trailing slash redirects to add one",
 			files: fstest.MapFS{"docs/index.md": file("")},
 			url:   "/docs",
-			want:  resolution{action: redirect, location: "/docs/"},
+			want:  Resolution{Type: Redirect, Location: "/docs/"},
 		},
 		{
 			name:  "nested directory without trailing slash redirects to add one",
 			files: fstest.MapFS{"guides/setup/index.md": file("")},
 			url:   "/guides/setup",
-			want:  resolution{action: redirect, location: "/guides/setup/"},
+			want:  Resolution{Type: Redirect, Location: "/guides/setup/"},
 		},
 		{
 			name:  "directory without a default page still redirects first",
 			files: fstest.MapFS{"docs/a.md": file("")},
 			url:   "/docs",
-			want:  resolution{action: redirect, location: "/docs/"},
+			want:  Resolution{Type: Redirect, Location: "/docs/"},
 		},
 		{
 			name:  "directory is preferred over sibling .md file",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
 			url:   "/docs",
-			want:  resolution{action: redirect, location: "/docs/"},
+			want:  Resolution{Type: Redirect, Location: "/docs/"},
 		},
 
 		// --- markdown files ---
@@ -71,31 +71,31 @@ func TestResolve(t *testing.T) {
 			name:  "explicit .md url serves the file",
 			files: fstest.MapFS{"notes.md": file("")},
 			url:   "/notes.md",
-			want:  resolution{action: renderMarkdown, file: "notes.md"},
+			want:  Resolution{Type: Page, File: "notes.md"},
 		},
 		{
 			name:  "uppercase .MD extension is not markdown",
 			files: fstest.MapFS{"Notes.MD": file("")},
 			url:   "/Notes.MD",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 		{
 			name:  "nested extensionless url serves matching .md file",
 			files: fstest.MapFS{"guides/setup.md": file("")},
 			url:   "/guides/setup",
-			want:  resolution{action: renderMarkdown, file: "guides/setup.md"},
+			want:  Resolution{Type: Page, File: "guides/setup.md"},
 		},
 		{
 			name:  "directory named like a .md file is missing",
 			files: fstest.MapFS{"notes.md/x.md": file("")},
 			url:   "/notes",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 		{
 			name:  "missing .md url does not try a doubled .md.md extension",
 			files: fstest.MapFS{"notes.md.md": file("")},
 			url:   "/notes.md",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 
 		// --- non-markdown and missing ---
@@ -103,32 +103,32 @@ func TestResolve(t *testing.T) {
 			name:  "unknown url is missing",
 			files: fstest.MapFS{"notes.md": file("")},
 			url:   "/nope",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 		{
 			name:  "existing non-markdown file is not rendered",
 			files: fstest.MapFS{"LICENSE": file("")},
 			url:   "/LICENSE",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 		{
 			name:  "image url is resolved as an asset",
 			files: fstest.MapFS{"img/a.png": file("")},
 			url:   "/img/a.png",
-			want:  resolution{action: asset, file: "img/a.png"},
+			want:  Resolution{Type: Asset, File: "img/a.png"},
 		},
 		{
 			name:  "reserved folder is not served",
 			files: fstest.MapFS{"img/a.png": file("")},
 			url:   "/_mdash/",
-			want:  resolution{action: missing},
+			want:  Resolution{Type: Missing},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(
 			tt.name, func(t *testing.T) {
-				got, err := resolve(tt.files, tt.url)
+				got, err := Resolve(tt.files, tt.url)
 				if err != nil {
 					t.Fatalf("resolve(%q): unexpected error: %v", tt.url, err)
 				}

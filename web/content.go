@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"mdash/content"
 	"net/http"
 	"net/url"
 )
@@ -16,7 +17,7 @@ type pageRenderer interface {
 
 // contentHandler serves the user's content directory.
 //
-// Each request path is mapped by resolve to a rendered
+// Each request path is mapped by content.Resolve to a rendered
 // markdown page, an image asset, a trailing-slash redirect, or a 404.
 //
 // Hidden paths and files that are neither markdown nor an
@@ -35,20 +36,20 @@ func newContentHandler(content fs.FS, renderer pageRenderer) http.Handler {
 }
 
 func (c *contentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	res, err := resolve(c.content, r.URL.Path)
+	res, err := content.Resolve(c.content, r.URL.Path)
 	if err != nil {
 		slog.Error("resolve", "path", r.URL.Path, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	switch res.action {
-	case renderMarkdown:
-		c.serveMarkdown(w, r, res.file)
-	case asset:
-		http.ServeFileFS(w, r, c.content, res.file)
-	case redirect:
-		location := (&url.URL{Path: res.location}).EscapedPath()
+	switch res.Type {
+	case content.Page:
+		c.serveMarkdown(w, r, res.File)
+	case content.Asset:
+		http.ServeFileFS(w, r, c.content, res.File)
+	case content.Redirect:
+		location := (&url.URL{Path: res.Location}).EscapedPath()
 		http.Redirect(w, r, location, http.StatusMovedPermanently)
 	default:
 		http.NotFound(w, r)

@@ -1,4 +1,4 @@
-package web
+package content
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"testing/fstest"
 )
 
-func TestBuildTree(t *testing.T) {
+func TestTree(t *testing.T) {
 	type testcase struct {
 		name  string
 		files fstest.MapFS
@@ -214,12 +214,12 @@ func TestBuildTree(t *testing.T) {
 				for _, tt := range g.tests {
 					t.Run(
 						tt.name, func(t *testing.T) {
-							got, err := BuildTree(tt.files)
+							got, err := Tree(tt.files)
 							if err != nil {
-								t.Fatalf("BuildTree: unexpected error: %v", err)
+								t.Fatalf("Tree: unexpected error: %v", err)
 							}
 							if !reflect.DeepEqual(got, tt.want) {
-								t.Errorf("BuildTree\ngot:\n%s\nwant:\n%s", dumpTree(got), dumpTree(tt.want))
+								t.Errorf("Tree\ngot:\n%s\nwant:\n%s", dumpTree(got), dumpTree(tt.want))
 							}
 						},
 					)
