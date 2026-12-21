@@ -1,0 +1,7 @@
+{{define "nav"}}
+    <ul>
+        {{range .}}
+            <li><a href="{{.URL}}">{{.Title}}</a>{{with .Children}}{{template "nav" .}}{{end}}</li>
+        {{end}}
+    </ul>
+{{end}}

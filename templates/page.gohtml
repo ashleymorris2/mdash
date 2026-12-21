@@ -21,6 +21,9 @@
     <title>{{ .Title }}</title>
 </head>
 <body>
+{{with .Nav}}
+    <nav class="sidebar" aria-label="Pages">{{template "nav" .Children}}</nav>
+{{end}}
 <button type="button" class="theme-toggle" data-theme-toggle hidden></button>
 {{ .Body }}
 </body>

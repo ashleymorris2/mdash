@@ -4,26 +4,35 @@ import (
 	"bytes"
 	"embed"
 	"html/template"
+	"mdash/content"
 	"mdash/markdown"
 	"path"
 	"strings"
 )
 
-//go:embed page.gohtml
-var templates embed.FS
+//go:embed *.gohtml
+var files embed.FS
 
-var pageTemplate = template.Must(template.ParseFS(templates, "page.gohtml"))
+var templates = template.Must(template.ParseFS(files, "*.gohtml"))
 
-type page struct {
-	Title string
-	Body  template.HTML
-	Options
+type Page struct {
+	Name       string        // file path, for the fallback title
+	Source     []byte        // markdown
+	Tree       *content.Node // nil means no sidebar
+	CurrentURL string        // unused until step 2
 }
 
 // Options are the page settings fixed at startup.
 type Options struct {
 	Stylesheets []string // href for the page's <link rel="stylesheet">
 	Scripts     []string
+}
+
+type pageView struct {
+	Title string
+	Body  template.HTML
+	Nav   *content.Node // add
+	Options
 }
 
 // Renderer turns markdown files into complete HTML pages.
@@ -33,18 +42,18 @@ func NewRenderer(opts Options) *Renderer {
 	return &Renderer{opts: opts}
 }
 
-func (r *Renderer) RenderPage(name string, src []byte) ([]byte, error) {
-	body, title, err := markdown.Render(src)
+func (r *Renderer) RenderPage(p Page) ([]byte, error) {
+	body, title, err := markdown.Render(p.Source)
 	if err != nil {
 		return nil, err
 	}
 	if title == "" {
-		title = strings.TrimSuffix(path.Base(name), ".md")
+		title = strings.TrimSuffix(path.Base(p.Name), ".md")
 	}
 
 	var out bytes.Buffer
-	data := page{Title: title, Body: template.HTML(body), Options: r.opts}
-	if err := pageTemplate.Execute(&out, data); err != nil {
+	data := pageView{Title: title, Body: template.HTML(body), Options: r.opts, Nav: p.Tree}
+	if err := templates.ExecuteTemplate(&out, "page.gohtml", data); err != nil {
 		return nil, err
 	}
 

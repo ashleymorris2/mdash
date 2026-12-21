@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"mdash/content"
+	"mdash/templates"
 	"net/http"
 	"net/url"
 )
@@ -12,7 +13,7 @@ import (
 // pageRenderer turns a markdown file's source into a complete HTML page.
 // filename is the file's path within the content FS.
 type pageRenderer interface {
-	RenderPage(name string, src []byte) ([]byte, error)
+	RenderPage(p templates.Page) ([]byte, error)
 }
 
 // contentHandler serves the user's content directory.
@@ -57,7 +58,7 @@ func (c *contentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *contentHandler) serveMarkdown(w http.ResponseWriter, r *http.Request, name string) {
-	src, err := fs.ReadFile(c.content, name)
+	source, err := fs.ReadFile(c.content, name)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			http.NotFound(w, r)
@@ -68,7 +69,13 @@ func (c *contentHandler) serveMarkdown(w http.ResponseWriter, r *http.Request, n
 		return
 	}
 
-	html, err := c.renderer.RenderPage(name, src)
+	tree, err := content.Tree(c.content)
+	if err != nil {
+		slog.Error("build tree", "error", err)
+		tree = nil
+	}
+
+	html, err := c.renderer.RenderPage(templates.Page{Name: name, Source: source, Tree: tree})
 	if err != nil {
 		slog.Error("render markdown", "name", name, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
