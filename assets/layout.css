@@ -1,0 +1,28 @@
+@layer base {
+    :root {
+        --sidebar-width: 260px;
+    }
+
+    body:has(> nav.sidebar) {
+        display: grid;
+        grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    body:has(> nav.sidebar) > main {
+        padding: 2rem 3rem;
+        max-width: var(--measure);
+    }
+
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 2.5rem 1rem;
+        border-right: 1px solid var(--border);
+    }
+}

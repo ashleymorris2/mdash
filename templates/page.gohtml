@@ -22,9 +22,11 @@
 </head>
 <body>
 {{with .Nav}}
-    <nav class="sidebar" aria-label="Pages">{{template "nav" .Children}}</nav>
+    <nav class="sidebar" aria-label="Pages">{{template "nav" .Items}}</nav>
 {{end}}
 <button type="button" class="theme-toggle" data-theme-toggle hidden></button>
-{{ .Body }}
+<main>
+    {{ .Body }}
+</main>
 </body>
 </html>

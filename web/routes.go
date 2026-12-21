@@ -27,10 +27,11 @@ func Routes(content fs.FS, style, codeTheme string) (http.Handler, error) {
 	// }
 
 	renderer := templates.NewRenderer(
-		templates.Options{
+		templates.Assets{
 			Stylesheets: []string{
 				assetsPrefix + "base.css",
 				highlightPath,
+				assetsPrefix + "layout.css",
 				stylesPrefix + style + ".css",
 			},
 			Scripts: []string{

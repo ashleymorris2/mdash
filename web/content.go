@@ -75,7 +75,12 @@ func (c *contentHandler) serveMarkdown(w http.ResponseWriter, r *http.Request, n
 		tree = nil
 	}
 
-	html, err := c.renderer.RenderPage(templates.Page{Name: name, Source: source, Tree: tree})
+	html, err := c.renderer.RenderPage(templates.Page{
+		Name:       name,
+		Source:     source,
+		Tree:       tree,
+		CurrentURL: r.URL.Path,
+	})
 	if err != nil {
 		slog.Error("render markdown", "name", name, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)

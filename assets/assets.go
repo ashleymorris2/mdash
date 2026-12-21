@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-//go:embed base.css styles js
+//go:embed base.css layout.css styles js
 var FS embed.FS
 
 const Default = "default"
