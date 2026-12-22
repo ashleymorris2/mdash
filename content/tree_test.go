@@ -131,6 +131,67 @@ func TestTree(t *testing.T) {
 		},
 	}
 
+	folderNotes := []testcase{
+		{
+			name:  "folder note is folded into the directory link",
+			files: fstest.MapFS{"notes.md": file(""), "notes/idea.md": file("")},
+			want: root(
+				indexed(dir(
+					"notes", "/notes",
+					page("idea", "/notes/idea"),
+				)),
+			),
+		},
+		{
+			name:  "nested folder note is folded into the directory link",
+			files: fstest.MapFS{"a/notes.md": file(""), "a/notes/idea.md": file("")},
+			want: root(
+				dir(
+					"a", "/a/",
+					indexed(dir(
+						"notes", "/a/notes",
+						page("idea", "/a/notes/idea"),
+					)),
+				),
+			),
+		},
+		{
+			name: "folder note is not listed when the folder has its own index page",
+			files: fstest.MapFS{
+				"docs.md":       file(""),
+				"docs/index.md": file(""),
+				"docs/setup.md": file(""),
+			},
+			want: root(
+				indexed(dir(
+					"docs", "/docs/",
+					page("setup", "/docs/setup"),
+				)),
+			),
+		},
+		{
+			name:  "folder with a note but no pages is kept",
+			files: fstest.MapFS{"pics.md": file(""), "pics/a.png": file("")},
+			want: root(
+				indexed(dir("pics", "/pics")),
+			),
+		},
+		{
+			name:  "directory named like a folder note is not used as one",
+			files: fstest.MapFS{"notes/idea.md": file(""), "notes.md/x.md": file("")},
+			want: root(
+				dir(
+					"notes", "/notes/",
+					page("idea", "/notes/idea"),
+				),
+				dir(
+					"notes.md", "/notes.md/",
+					page("x", "/notes.md/x"),
+				),
+			),
+		},
+	}
+
 	directories := []testcase{
 		{
 			name:  "nested directories get trailing-slash URLs",
@@ -203,6 +264,7 @@ func TestTree(t *testing.T) {
 	}{
 		{"filtering", filtering},
 		{"index pages", indexing},
+		{"folder notes", folderNotes},
 		{"directories", directories},
 		{"pruning", pruning},
 		{"ordering", ordering},

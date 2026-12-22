@@ -73,7 +73,7 @@ func (r Resolution) String() string {
 // and any other path is tried as a page with ".md" added, which is what
 // gives pages their extensionless URLs ("/guides/setup" → guides/setup.md).
 //
-// It returns an error only for unexpected filesystem failures (→ 500).
+// It returns an error only for unexpected filesystem failures
 func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
 	name := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
 	if name == "" {
@@ -123,23 +123,38 @@ func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
 // Otherwise it serves the index page findIndex picks, or Missing if there
 // is none: mdash doesn't generate directory listings.
 func resolveDir(fsys fs.FS, dir, urlPath string) (Resolution, error) {
-	if dir != "." && !strings.HasSuffix(urlPath, "/") {
-		return Resolution{Type: Redirect, Location: urlPath + "/"}, nil
-	}
 	index, err := findIndex(fsys, dir)
 	if err != nil {
 		return Resolution{}, err
 	}
+
+	if index == "" {
+		note, err := findFolderNote(fsys, dir)
+		if err != nil {
+			return Resolution{}, err
+		}
+		if note != "" {
+			if strings.HasSuffix(urlPath, "/") {
+				return Resolution{Type: Redirect, Location: "/" + dir}, nil
+			}
+			return Resolution{Type: Page, File: note}, nil
+		}
+	}
+
+	if dir != "." && !strings.HasSuffix(urlPath, "/") {
+		return Resolution{Type: Redirect, Location: urlPath + "/"}, nil
+	}
+
 	if index == "" {
 		return Resolution{Type: Missing}, nil
 	}
+
 	return Resolution{Type: Page, File: index}, nil
 }
 
 // resolveFile resolves an extensionless URL path to the page name, which
 // is the path with ".md" added. It is Missing if there is no such file, or
-// if name is a directory: a directory called "notes.md" isn't the page
-// for "/notes".
+// if name is a directory
 func resolveFile(fsys fs.FS, name string) (Resolution, error) {
 	info, err := fs.Stat(fsys, name)
 	switch {

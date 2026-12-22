@@ -71,7 +71,7 @@ func Tree(fsys fs.FS) (*Node, error) {
 			case hidden || notMarkdown:
 				// skip all hidden or non-markdown files
 				return nil
-			case indexes[p]:
+			case !isDir && indexes[p]:
 				// a directory's index page is reached through the directory
 				return nil
 			}
@@ -104,7 +104,9 @@ func Tree(fsys fs.FS) (*Node, error) {
 }
 
 // markIndex looks up dir's index page with findIndex, the same rule the
-// resolver uses. If there is one, it sets node.HasIndex and adds the index
+// resolver uses.
+//
+// If there is one, it sets node.HasIndex and adds the index
 // file to the indexes map so the walk doesn't also list it as a page.
 func markIndex(fsys fs.FS, dir string, node *Node, indexes map[string]bool) error {
 	index, err := findIndex(fsys, dir)
@@ -114,6 +116,18 @@ func markIndex(fsys fs.FS, dir string, node *Node, indexes map[string]bool) erro
 	if index != "" {
 		node.HasIndex = true
 		indexes[index] = true
+	}
+
+	note, err := findFolderNote(fsys, dir)
+	if err != nil {
+		return err
+	}
+	if note != "" {
+		indexes[note] = true
+		if index == "" {
+			node.HasIndex = true
+			node.URL = "/" + dir
+		}
 	}
 	return nil
 }

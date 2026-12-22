@@ -8,13 +8,14 @@ import (
 func file(data string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(data)} }
 
 func TestResolve(t *testing.T) {
-	tests := []struct {
+	type testcase struct {
 		name  string
 		files fstest.MapFS
 		url   string
 		want  Resolution
-	}{
-		// --- default page priority ---
+	}
+
+	indexing := []testcase{
 		{
 			name:  "index.md is served when navigating to /",
 			files: fstest.MapFS{"index.md": file("# Home")},
@@ -39,8 +40,9 @@ func TestResolve(t *testing.T) {
 			url:   "/docs/",
 			want:  Resolution{Type: Missing},
 		},
+	}
 
-		// --- trailing-slash redirects ---
+	redirects := []testcase{
 		{
 			name:  "directory without trailing slash redirects to add one",
 			files: fstest.MapFS{"docs/index.md": file("")},
@@ -65,8 +67,49 @@ func TestResolve(t *testing.T) {
 			url:   "/docs",
 			want:  Resolution{Type: Redirect, Location: "/docs/"},
 		},
+	}
 
-		// --- markdown files ---
+	// "notes.md" beside "notes/" is that folder's page.
+	folderNotes := []testcase{
+		{
+			name:  "folder note is served without a trailing slash",
+			files: fstest.MapFS{"notes.md": file(""), "notes/idea.md": file("")},
+			url:   "/notes",
+			want:  Resolution{Type: Page, File: "notes.md"},
+		},
+		{
+			name:  "folder note with a trailing slash redirects to remove it",
+			files: fstest.MapFS{"notes.md": file(""), "notes/idea.md": file("")},
+			url:   "/notes/",
+			want:  Resolution{Type: Redirect, Location: "/notes"},
+		},
+		{
+			name:  "nested folder note is served",
+			files: fstest.MapFS{"a/notes.md": file(""), "a/notes/idea.md": file("")},
+			url:   "/a/notes",
+			want:  Resolution{Type: Page, File: "a/notes.md"},
+		},
+		{
+			name:  "nested folder note redirects to its full path",
+			files: fstest.MapFS{"a/notes.md": file(""), "a/notes/idea.md": file("")},
+			url:   "/a/notes/",
+			want:  Resolution{Type: Redirect, Location: "/a/notes"},
+		},
+		{
+			name:  "index page inside the folder is preferred over a folder note",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
+			url:   "/docs/",
+			want:  Resolution{Type: Page, File: "docs/index.md"},
+		},
+		{
+			name:  "directory named like a folder note is not used as one",
+			files: fstest.MapFS{"notes/idea.md": file(""), "notes.md/x.md": file("")},
+			url:   "/notes/",
+			want:  Resolution{Type: Missing},
+		},
+	}
+
+	markdown := []testcase{
 		{
 			name:  "explicit .md url serves the file",
 			files: fstest.MapFS{"notes.md": file("")},
@@ -97,8 +140,9 @@ func TestResolve(t *testing.T) {
 			url:   "/notes.md",
 			want:  Resolution{Type: Missing},
 		},
+	}
 
-		// --- non-markdown and missing ---
+	other := []testcase{
 		{
 			name:  "unknown url is missing",
 			files: fstest.MapFS{"notes.md": file("")},
@@ -125,15 +169,32 @@ func TestResolve(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
+	testgroups := []struct {
+		name  string
+		tests []testcase
+	}{
+		{"index pages", indexing},
+		{"trailing-slash redirects", redirects},
+		{"folder notes", folderNotes},
+		{"markdown files", markdown},
+		{"non-markdown and missing", other},
+	}
+
+	for _, g := range testgroups {
 		t.Run(
-			tt.name, func(t *testing.T) {
-				got, err := Resolve(tt.files, tt.url)
-				if err != nil {
-					t.Fatalf("resolve(%q): unexpected error: %v", tt.url, err)
-				}
-				if got != tt.want {
-					t.Errorf("resolve(%q)\n got %+v\nwant %+v", tt.url, got, tt.want)
+			g.name, func(t *testing.T) {
+				for _, tt := range g.tests {
+					t.Run(
+						tt.name, func(t *testing.T) {
+							got, err := Resolve(tt.files, tt.url)
+							if err != nil {
+								t.Fatalf("Resolve(%q): unexpected error: %v", tt.url, err)
+							}
+							if got != tt.want {
+								t.Errorf("Resolve(%q)\n got %+v\nwant %+v", tt.url, got, tt.want)
+							}
+						},
+					)
 				}
 			},
 		)

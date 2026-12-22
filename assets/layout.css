@@ -25,4 +25,62 @@
         padding: 2.5rem 1rem;
         border-right: 1px solid var(--border);
     }
+
+    .sidebar ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .sidebar ul ul {
+        margin: 2px 0 2px 11px;
+        padding-left: 4px;
+        border-left: 1px solid var(--border);
+    }
+
+    .sidebar ul ul:has([aria-current="page"]) {
+        border-left-color: var(--accent);
+    }
+
+    .sidebar a {
+        color: var(--fg);
+        text-decoration: none;
+    }
+
+    .sidebar .row,
+    .sidebar .page {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: var(--radius);
+        min-width: 0;
+    }
+
+    .sidebar .page {
+        padding-left: 28px;
+    }
+
+
+    .sidebar .row:hover,
+    .sidebar .page:hover {
+        background: var(--surface);
+    }
+
+    .sidebar .label {
+        color: var(--muted);
+    }
+
+    .sidebar [aria-current="page"] {
+        background: var(--surface);
+        font-weight: 600;
+    }
+
+    .sidebar a, .sidebar .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        user-select: none;
+        cursor: pointer;
+    }
 }

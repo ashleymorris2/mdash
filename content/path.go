@@ -74,3 +74,22 @@ func findIndex(fsys fs.FS, dir string) (string, error) {
 
 	return "", nil
 }
+
+// findFolderNote returns the page beside dir that shares its name
+// ("notes.md" for "notes"), or "" if there is none.
+func findFolderNote(fsys fs.FS, dir string) (string, error) {
+	if dir == "." {
+		return "", nil
+	}
+	name := dir + ".md"
+	info, err := fs.Stat(fsys, name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", err
+	case info.IsDir():
+		return "", nil
+	}
+	return name, nil
+}
