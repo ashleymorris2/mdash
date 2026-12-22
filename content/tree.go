@@ -13,7 +13,8 @@ import (
 type Node struct {
 	Title string
 
-	// URL is the path the node links to.
+	// URL is the path the node links to. It is decoded, like the path given
+	// to Resolve, so it must be escaped before it is written into a link.
 	URL string
 
 	// IsDir reports whether this node is a directory.

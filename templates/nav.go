@@ -1,6 +1,9 @@
 package templates
 
-import "mdash/content"
+import (
+	"mdash/content"
+	"net/url"
+)
 
 type navView struct {
 	Items []navItem
@@ -11,6 +14,12 @@ type navItem struct {
 	Current bool
 	Open    bool
 	Items   []navItem
+}
+
+// Href is the item's URL escaped for use in a link. html/template can't do
+// this itself: it can't tell a "?" or "#" in a filename from a delimiter.
+func (i navItem) Href() string {
+	return (&url.URL{Path: i.URL}).EscapedPath()
 }
 
 func buildNavView(tree *content.Node, current string) *navView {

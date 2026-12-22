@@ -28,9 +28,7 @@ func isHidden(name string) bool {
 }
 
 // isMarkdown reports whether name is a markdown page. Only the lowercase
-// ".md" extension counts, so every page's URL can drop it: the resolver
-// adds ".md" back to extensionless paths, which would miss "Notes.MD" on
-// a case-sensitive filesystem.
+// ".md" extension counts, so every page's URL can drop it.
 func isMarkdown(name string) bool {
 	return path.Ext(name) == ".md"
 }
@@ -106,8 +104,6 @@ func findFolderNote(fsys fs.FS, dir string) (string, error) {
 }
 
 // canonicalURL returns the one URL that file, a markdown page, is served at.
-// A page that stands in for its directory from inside it uses the
-// directory's URL ("docs/index.md" → "/docs/"). Any other page uses its own.
 func canonicalURL(fsys fs.FS, file string) (string, error) {
 	dir := path.Dir(file)
 	dirPage, err := findDirPage(fsys, dir)
@@ -120,9 +116,7 @@ func canonicalURL(fsys fs.FS, file string) (string, error) {
 	return pageURL(file), nil
 }
 
-// dirURL returns the URL of a directory. It always ends in a slash, so
-// relative links in its index page ("setup", "img/a.png") resolve inside the
-// directory rather than beside it.
+// dirURL returns the URL of a directory. It always ends in a slash.
 func dirURL(dir string) string {
 	if dir == "." {
 		return "/"

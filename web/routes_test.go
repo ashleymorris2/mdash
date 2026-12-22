@@ -1,8 +1,10 @@
 package web
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -166,5 +168,55 @@ func TestRoutes(t *testing.T) {
 				}
 			},
 		)
+	}
+}
+
+// TestSidebarLinks follows sidebar links as a browser would, so names with
+// characters that are special in a URL must be escaped in the page.
+func TestSidebarLinks(t *testing.T) {
+	names := []string{
+		"plain", "my note", "faq?", "guide#intro", "100%", "a%20b", "a&b", "café",
+	}
+	files := fstest.MapFS{"index.md": file("# Home")}
+	for _, name := range names {
+		files[name+".md"] = file("page body: " + name)
+		files["in "+name+"/index.md"] = file("folder body: " + name)
+	}
+	handler, err := Routes(files, "default", "github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(target string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		return rec
+	}
+
+	_, nav, _ := strings.Cut(get("/").Body.String(), `<nav class="sidebar"`)
+	nav, _, _ = strings.Cut(nav, "</nav>")
+	links := regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(nav, -1)
+
+	var bodies strings.Builder
+	for _, link := range links {
+		// A browser never sends the fragment to the server.
+		target, _, _ := strings.Cut(html.UnescapeString(link[1]), "#")
+		rec := get(target)
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s: status %d, want %d", link[1], rec.Code, http.StatusOK)
+			continue
+		}
+		if !strings.Contains(rec.Body.String(), `href="`+link[1]+`"`) ||
+			strings.Count(rec.Body.String(), `aria-current="page"`) != 1 {
+			t.Errorf("GET %s: want exactly one current page in the sidebar", link[1])
+		}
+		_, main, _ := strings.Cut(rec.Body.String(), "<main>")
+		bodies.WriteString(html.UnescapeString(main))
+	}
+	for _, name := range names {
+		for _, want := range []string{"page body: " + name + "</p>", "folder body: " + name + "</p>"} {
+			if !strings.Contains(bodies.String(), want) {
+				t.Errorf("no sidebar link leads to %q", want)
+			}
+		}
 	}
 }

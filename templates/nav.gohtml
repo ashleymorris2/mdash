@@ -18,7 +18,7 @@
                         <summary class="row">
                             <span class="chev">{{template "chevron"}}</span>
                             {{if .HasIndex}}
-                                <a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
+                                <a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
                             {{else}}
                                 <span class="label">{{.Title}}</span>
                             {{end}}
@@ -26,7 +26,7 @@
                         {{with .Items}}{{template "nav" .}}{{end}}
                     </details>
                 {{else}}
-                    <a class="page" href="{{.URL}}" title="{{.Title}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
+                    <a class="page" href="{{.Href}}" title="{{.Title}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
                 {{end}}
             </li>
         {{end}}
