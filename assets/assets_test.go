@@ -3,6 +3,7 @@ package assets
 import (
 	"io/fs"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -11,9 +12,13 @@ var (
 	tokenDef = regexp.MustCompile(`(--[a-zA-Z0-9-]+)\s*:`)
 )
 
+// coreStylesheets are loaded on every page, whichever style is selected.
+var coreStylesheets = []string{"base.css", "layout.css"}
+
 // requiredTokens returns the custom properties a style must define: those
-// base.css uses but does not define itself. A property base.css defines
-// (such as --callout-accent, set per callout type) is internal to base.
+// the core stylesheets use but do not define themselves. A property they
+// define (such as --callout-accent, set per callout type, or
+// --sidebar-width) is internal to them.
 func requiredTokens(base string) map[string]bool {
 	defined := map[string]bool{}
 	for _, m := range tokenDef.FindAllStringSubmatch(base, -1) {
@@ -29,18 +34,22 @@ func requiredTokens(base string) map[string]bool {
 	return required
 }
 
-// TestStylesDefineBaseTokens checks that every style defines each custom
-// property base.css uses. A missing one would silently leave colors or sizes
-// unset in that style.
-func TestStylesDefineBaseTokens(t *testing.T) {
-	base, err := fs.ReadFile(FS, "base.css")
-	if err != nil {
-		t.Fatal(err)
+// TestStylesDefineCoreTokens checks that every style defines each custom
+// property the core stylesheets use. A missing one would silently leave
+// colors or sizes unset in that style.
+func TestStylesDefineCoreTokens(t *testing.T) {
+	var core strings.Builder
+	for _, name := range coreStylesheets {
+		css, err := fs.ReadFile(FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		core.Write(css)
 	}
 
-	tokens := requiredTokens(string(base))
+	tokens := requiredTokens(core.String())
 	if len(tokens) == 0 {
-		t.Fatal("base.css needs no custom properties; the token check is not finding them")
+		t.Fatal("core stylesheets need no custom properties; the token check is not finding them")
 	}
 
 	for _, name := range StyleNames() {

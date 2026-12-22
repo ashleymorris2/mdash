@@ -83,4 +83,30 @@
         user-select: none;
         cursor: pointer;
     }
+
+    .sidebar summary {
+        list-style: none;
+        cursor: pointer;
+    }
+
+    .sidebar summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .sidebar .chev {
+        display: flex;
+        flex: none;
+        color: var(--muted);
+        transition: transform .15s;
+    }
+
+    .sidebar details[open] > summary .chev {
+        transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sidebar .chev {
+            transition: none;
+        }
+    }
 }

@@ -33,6 +33,7 @@ func TestRoutes(t *testing.T) {
 		wantType     string
 		wantLocation string
 		wantBody     string
+		notWantBody  string
 	}{
 		{
 			name:       "home page links the highlight stylesheet",
@@ -109,6 +110,31 @@ func TestRoutes(t *testing.T) {
 			url:        "/LICENSE",
 			wantStatus: http.StatusNotFound,
 		},
+		{
+			name:       "sidebar marks the requested page as current",
+			url:        "/code",
+			wantStatus: http.StatusOK,
+			wantBody:   `href="/code" title="code" aria-current="page"`,
+		},
+		{
+			name:       "sidebar marks a folder with an escaped url as current",
+			url:        "/my%20docs/",
+			wantStatus: http.StatusOK,
+			wantBody:   `href="/my%20docs/" aria-current="page"`,
+		},
+		{
+			name:        "sidebar does not list hidden directories",
+			url:         "/",
+			wantStatus:  http.StatusOK,
+			wantBody:    `<nav class="sidebar"`,
+			notWantBody: "fake",
+		},
+		{
+			name:       "layout stylesheet is served as CSS",
+			url:        "/_mdash/layout.css",
+			wantStatus: http.StatusOK,
+			wantType:   "text/css",
+		},
 	}
 
 	for _, tt := range tests {
@@ -128,6 +154,9 @@ func TestRoutes(t *testing.T) {
 				}
 				if tt.wantBody != "" && !strings.Contains(rec.Body.String(), tt.wantBody) {
 					t.Errorf("GET %s: body does not contain %q", tt.url, tt.wantBody)
+				}
+				if tt.notWantBody != "" && strings.Contains(rec.Body.String(), tt.notWantBody) {
+					t.Errorf("GET %s: body should not contain %q", tt.url, tt.notWantBody)
 				}
 			},
 		)
