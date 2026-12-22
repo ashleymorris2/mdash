@@ -19,7 +19,7 @@ type pageRenderer interface {
 // contentHandler serves the user's content directory.
 //
 // Each request path is mapped by content.Resolve to a rendered
-// markdown page, an image asset, a trailing-slash redirect, or a 404.
+// markdown page, an image asset, a redirect to the canonical URL, or a 404.
 //
 // Hidden paths and files that are neither markdown nor an
 // allowed asset type are never served.
@@ -51,7 +51,9 @@ func (c *contentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, c.content, res.File)
 	case content.Redirect:
 		location := (&url.URL{Path: res.Location}).EscapedPath()
-		http.Redirect(w, r, location, http.StatusMovedPermanently)
+		// Temporary, because adding or removing a file can change a page's
+		// canonical URL, and browsers cache permanent redirects.
+		http.Redirect(w, r, location, http.StatusTemporaryRedirect)
 	default:
 		http.NotFound(w, r)
 	}

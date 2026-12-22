@@ -19,9 +19,9 @@ type Node struct {
 	// IsDir reports whether this node is a directory.
 	IsDir bool
 
-	// HasIndex reports whether a directory's URL serves a page: its index
-	// file, as chosen by findIndex. Directories without one are shown as
-	// labels, not links. Always false for pages.
+	// HasIndex reports whether a directory's URL serves a page: its folder
+	// note or index file, as chosen by findDirPage. Directories without one
+	// are shown as labels, not links. Always false for pages.
 	HasIndex bool
 
 	// Children holds a directory's visible entries, sorted. Nil for pages.
@@ -34,8 +34,8 @@ func Tree(fsys fs.FS) (*Node, error) {
 	// map of directory paths to nodes
 	dirs := map[string]*Node{".": root}
 
-	// indexes holds the index file of each directory visited so far. The index
-	// is reached through its directory's URL, so it isn't listed as a page.
+	// indexes holds the page standing in for each directory visited so far. It
+	// is reached through the directory's own entry, so it isn't listed as a page.
 	indexes := map[string]bool{}
 
 	// The walk never visits "." itself, so check the root's index up front.
@@ -72,18 +72,19 @@ func Tree(fsys fs.FS) (*Node, error) {
 				// skip all hidden or non-markdown files
 				return nil
 			case !isDir && indexes[p]:
-				// a directory's index page is reached through the directory
+				// a directory's page is reached through the directory
 				return nil
 			}
 
 			parentNode := dirs[path.Dir(p)]
 			node := &Node{
 				Title: buildTitle(path.Base(p), isDir),
-				URL:   buildURL(p, isDir),
+				URL:   pageURL(p),
 				IsDir: isDir,
 			}
 
 			if isDir {
+				node.URL = dirURL(p)
 				dirs[p] = node
 				if err := markIndex(fsys, p, node, indexes); err != nil {
 					return err
@@ -103,31 +104,23 @@ func Tree(fsys fs.FS) (*Node, error) {
 	return root, nil
 }
 
-// markIndex looks up dir's index page with findIndex, the same rule the
-// resolver uses.
+// markIndex looks up the page that stands in for dir with findDirPage, the
+// same rule the resolver uses.
 //
-// If there is one, it sets node.HasIndex and adds the index
-// file to the indexes map so the walk doesn't also list it as a page.
+// If there is one, it sets node.HasIndex and adds the file to the indexes map
+// so the walk doesn't also list it as a page. This relies on the walk visiting
+// "notes" before its folder note, "notes.md".
 func markIndex(fsys fs.FS, dir string, node *Node, indexes map[string]bool) error {
-	index, err := findIndex(fsys, dir)
-	if err != nil {
+	page, err := findDirPage(fsys, dir)
+	if err != nil || page == "" {
 		return err
 	}
-	if index != "" {
-		node.HasIndex = true
-		indexes[index] = true
-	}
+	node.HasIndex = true
+	indexes[page] = true
 
-	note, err := findFolderNote(fsys, dir)
-	if err != nil {
-		return err
-	}
-	if note != "" {
-		indexes[note] = true
-		if index == "" {
-			node.HasIndex = true
-			node.URL = "/" + dir
-		}
+	// A folder note sits beside dir, so it has a page's URL, not a directory's.
+	if path.Dir(page) != dir {
+		node.URL = pageURL(page)
 	}
 	return nil
 }
@@ -137,15 +130,6 @@ func buildTitle(s string, isDir bool) string {
 		return s
 	}
 	return strings.TrimSuffix(s, ".md")
-}
-
-func buildURL(s string, isDir bool) string {
-	s = "/" + s
-	if isDir {
-		return s + "/"
-	}
-	s = strings.TrimSuffix(s, ".md")
-	return s
 }
 
 // finish recursively traverses the tree and performs cleanup and sorting

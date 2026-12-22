@@ -90,14 +90,20 @@ func TestRoutes(t *testing.T) {
 		{
 			name:         "directory redirects to trailing slash",
 			url:          "/docs",
-			wantStatus:   http.StatusMovedPermanently,
+			wantStatus:   http.StatusTemporaryRedirect,
 			wantLocation: "/docs/",
 		},
 		{
 			name:         "redirect location is escaped",
 			url:          "/my%20docs",
-			wantStatus:   http.StatusMovedPermanently,
+			wantStatus:   http.StatusTemporaryRedirect,
 			wantLocation: "/my%20docs/",
+		},
+		{
+			name:         "page requested with .md redirects to its canonical url",
+			url:          "/code.md",
+			wantStatus:   http.StatusTemporaryRedirect,
+			wantLocation: "/code",
 		},
 		{
 			name:       "image asset is served",

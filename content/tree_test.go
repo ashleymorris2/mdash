@@ -66,7 +66,7 @@ func TestTree(t *testing.T) {
 						page("y", "/a/_mdash/y"),
 					),
 				),
-				page("_mdash", "/_mdash"),
+				page("_mdash", "/_mdash.md"), // "/_mdash" is reserved
 			),
 		},
 	}
@@ -156,7 +156,7 @@ func TestTree(t *testing.T) {
 			),
 		},
 		{
-			name: "folder note is not listed when the folder has its own index page",
+			name: "folder note is preferred over an index page, which is listed",
 			files: fstest.MapFS{
 				"docs.md":       file(""),
 				"docs/index.md": file(""),
@@ -164,7 +164,8 @@ func TestTree(t *testing.T) {
 			},
 			want: root(
 				indexed(dir(
-					"docs", "/docs/",
+					"docs", "/docs",
+					page("index", "/docs/index"),
 					page("setup", "/docs/setup"),
 				)),
 			),
@@ -288,6 +289,57 @@ func TestTree(t *testing.T) {
 				}
 			},
 		)
+	}
+}
+
+// TestTreeLinksResolve checks that the sidebar and the resolver agree: every
+// entry the sidebar links must be served at that URL, without a redirect.
+func TestTreeLinksResolve(t *testing.T) {
+	files := fstest.MapFS{
+		"index.md":         file(""),
+		"README.md":        file(""),
+		"a.md":             file(""),
+		"_mdash.md":        file(""),
+		"logo.png.md":      file(""),
+		"x.md.md":          file(""),
+		"indexed/index.md": file(""),
+		"readme/README.md": file(""),
+		"plain/a.md":       file(""),
+		"note.md":          file(""),
+		"note/a.md":        file(""),
+		"both.md":          file(""),
+		"both/index.md":    file(""),
+		"pic.png.md":       file(""),
+		"pic.png/a.md":     file(""),
+	}
+	tree, err := Tree(files)
+	if err != nil {
+		t.Fatalf("Tree: unexpected error: %v", err)
+	}
+
+	served := map[string]bool{}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if !n.IsDir || n.HasIndex {
+			got, err := Resolve(files, n.URL)
+			if err != nil {
+				t.Fatalf("Resolve(%q): unexpected error: %v", n.URL, err)
+			}
+			if got.Type != Page {
+				t.Errorf("sidebar links to %q, but Resolve returns %v", n.URL, got)
+			}
+			served[got.File] = true
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(tree)
+
+	for name := range files {
+		if !served[name] {
+			t.Errorf("%s can't be reached from the sidebar", name)
+		}
 	}
 }
 

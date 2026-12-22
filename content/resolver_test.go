@@ -62,10 +62,10 @@ func TestResolve(t *testing.T) {
 			want:  Resolution{Type: Redirect, Location: "/docs/"},
 		},
 		{
-			name:  "directory is preferred over sibling .md file",
-			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
-			url:   "/docs",
-			want:  Resolution{Type: Redirect, Location: "/docs/"},
+			name:  "root without a default page is missing",
+			files: fstest.MapFS{"a.md": file("")},
+			url:   "/",
+			want:  Resolution{Type: Missing},
 		},
 	}
 
@@ -96,9 +96,21 @@ func TestResolve(t *testing.T) {
 			want:  Resolution{Type: Redirect, Location: "/a/notes"},
 		},
 		{
-			name:  "index page inside the folder is preferred over a folder note",
+			name:  "folder note is preferred over an index page inside the folder",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
+			url:   "/docs",
+			want:  Resolution{Type: Page, File: "docs.md"},
+		},
+		{
+			name:  "folder with a note and an index page redirects to the note",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
 			url:   "/docs/",
+			want:  Resolution{Type: Redirect, Location: "/docs"},
+		},
+		{
+			name:  "index page beside a folder note keeps its own url",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs.md": file("")},
+			url:   "/docs/index",
 			want:  Resolution{Type: Page, File: "docs/index.md"},
 		},
 		{
@@ -110,12 +122,6 @@ func TestResolve(t *testing.T) {
 	}
 
 	markdown := []testcase{
-		{
-			name:  "explicit .md url serves the file",
-			files: fstest.MapFS{"notes.md": file("")},
-			url:   "/notes.md",
-			want:  Resolution{Type: Page, File: "notes.md"},
-		},
 		{
 			name:  "uppercase .MD extension is not markdown",
 			files: fstest.MapFS{"Notes.MD": file("")},
@@ -139,6 +145,63 @@ func TestResolve(t *testing.T) {
 			files: fstest.MapFS{"notes.md.md": file("")},
 			url:   "/notes.md",
 			want:  Resolution{Type: Missing},
+		},
+	}
+
+	canonical := []testcase{
+		{
+			name:  "explicit .md url redirects to drop it",
+			files: fstest.MapFS{"a/notes.md": file("")},
+			url:   "/a/notes.md",
+			want:  Resolution{Type: Redirect, Location: "/a/notes"},
+		},
+		{
+			name:  "page with a trailing slash redirects to remove it",
+			files: fstest.MapFS{"notes.md": file("")},
+			url:   "/notes/",
+			want:  Resolution{Type: Redirect, Location: "/notes"},
+		},
+		{
+			name:  "explicit .md url with a trailing slash redirects once",
+			files: fstest.MapFS{"notes.md": file("")},
+			url:   "/notes.md/",
+			want:  Resolution{Type: Redirect, Location: "/notes"},
+		},
+		{
+			name:  "root index page redirects to /",
+			files: fstest.MapFS{"index.md": file("")},
+			url:   "/index",
+			want:  Resolution{Type: Redirect, Location: "/"},
+		},
+		{
+			name:  "directory index page redirects to its directory",
+			files: fstest.MapFS{"docs/index.md": file("")},
+			url:   "/docs/index.md",
+			want:  Resolution{Type: Redirect, Location: "/docs/"},
+		},
+		{
+			name:  "README standing in for its directory redirects to it",
+			files: fstest.MapFS{"docs/README.md": file("")},
+			url:   "/docs/README",
+			want:  Resolution{Type: Redirect, Location: "/docs/"},
+		},
+		{
+			name:  "README beside index.md keeps its own url",
+			files: fstest.MapFS{"docs/index.md": file(""), "docs/README.md": file("")},
+			url:   "/docs/README",
+			want:  Resolution{Type: Page, File: "docs/README.md"},
+		},
+		{
+			name:  "folder note's .md url redirects to the folder",
+			files: fstest.MapFS{"docs.md": file(""), "docs/index.md": file("")},
+			url:   "/docs.md",
+			want:  Resolution{Type: Redirect, Location: "/docs"},
+		},
+		{
+			name:  "page named like an image keeps its .md",
+			files: fstest.MapFS{"logo.png.md": file("")},
+			url:   "/logo.png.md",
+			want:  Resolution{Type: Page, File: "logo.png.md"},
 		},
 	}
 
@@ -177,6 +240,7 @@ func TestResolve(t *testing.T) {
 		{"trailing-slash redirects", redirects},
 		{"folder notes", folderNotes},
 		{"markdown files", markdown},
+		{"canonical urls", canonical},
 		{"non-markdown and missing", other},
 	}
 

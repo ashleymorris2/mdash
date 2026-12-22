@@ -54,12 +54,23 @@ func isAsset(name string) bool {
 	return allowedExtensions.Has(strings.ToLower(path.Ext(name)))
 }
 
-// indexNames are the files that stand in for a directory, in priority order.
+// indexNames are the files inside a directory that can be its page, in
+// priority order.
 var indexNames = []string{"index.md", "README.md", "readme.md"}
 
-// findIndex returns the path of dir's index page or "" if there is none.
-// It is the single rule for which file stands in for a directory, used by
-// both the resolver and the sidebar tree.
+// findDirPage returns the page that stands in for dir: its folder note if
+// it has one, otherwise its index page, or "" if it has neither. It is the
+// single rule for this, used by both the resolver and the sidebar tree.
+func findDirPage(fsys fs.FS, dir string) (string, error) {
+	note, err := findFolderNote(fsys, dir)
+	if err != nil || note != "" {
+		return note, err
+	}
+	return findIndex(fsys, dir)
+}
+
+// findIndex returns the path of the index page inside dir, or "" if there
+// is none.
 func findIndex(fsys fs.FS, dir string) (string, error) {
 	for _, n := range indexNames {
 		name := path.Join(dir, n)
@@ -92,4 +103,40 @@ func findFolderNote(fsys fs.FS, dir string) (string, error) {
 		return "", nil
 	}
 	return name, nil
+}
+
+// canonicalURL returns the one URL that file, a markdown page, is served at.
+// A page that stands in for its directory from inside it uses the
+// directory's URL ("docs/index.md" → "/docs/"). Any other page uses its own.
+func canonicalURL(fsys fs.FS, file string) (string, error) {
+	dir := path.Dir(file)
+	dirPage, err := findDirPage(fsys, dir)
+	if err != nil {
+		return "", err
+	}
+	if dirPage == file {
+		return dirURL(dir), nil
+	}
+	return pageURL(file), nil
+}
+
+// dirURL returns the URL of a directory. It always ends in a slash, so
+// relative links in its index page ("setup", "img/a.png") resolve inside the
+// directory rather than beside it.
+func dirURL(dir string) string {
+	if dir == "." {
+		return "/"
+	}
+	return "/" + dir + "/"
+}
+
+// pageURL returns the URL of a markdown file that isn't an index page: its
+// path without ".md". The extension is kept when the shorter path would mean
+// something else to Resolve, such as an image for "logo.png.md".
+func pageURL(file string) string {
+	name := strings.TrimSuffix(file, ".md")
+	if isMarkdown(name) || isAsset(name) || isReserved(name) {
+		return "/" + file
+	}
+	return "/" + name
 }

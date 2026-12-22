@@ -26,8 +26,8 @@ const (
 	// Asset is a file, in File, to serve unchanged: an image a page embeds.
 	Asset
 
-	// Redirect sends the client to Location: a directory requested without
-	// its trailing slash.
+	// Redirect sends the client to Location: the canonical URL of a page
+	// or directory that was requested by another one.
 	Redirect
 )
 
@@ -68,13 +68,35 @@ func (r Resolution) String() string {
 
 // Resolve maps a URL path to what should be served from fsys.
 //
-// Hidden and reserved paths are always Missing. Otherwise an existing
-// directory serves its index page, a .md or image path serves that file,
-// and any other path is tried as a page with ".md" added, which is what
-// gives pages their extensionless URLs ("/guides/setup" → guides/setup.md).
+// Every page is served at one canonical URL. Any other path that finds the
+// page, such as "/setup.md" or "/setup/" for "/setup", is a Redirect to it.
 //
 // It returns an error only for unexpected filesystem failures
 func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
+	res, err := lookup(fsys, urlPath)
+	if err != nil || res.Type != Page {
+		return res, err
+	}
+
+	// Compare with urlPath as requested: lookup ignores a trailing slash.
+	canonical, err := canonicalURL(fsys, res.File)
+	if err != nil {
+		return Resolution{}, err
+	}
+	if urlPath != canonical {
+		return Resolution{Type: Redirect, Location: canonical}, nil
+	}
+	return res, nil
+}
+
+// lookup finds what a URL path refers to, whether or not it is the canonical
+// URL for it.
+//
+// Hidden and reserved paths are always Missing. Otherwise an existing
+// directory finds the page that stands in for it, a .md or image path finds
+// that file, and any other path is tried as a page with ".md" added, which is
+// what gives pages their extensionless URLs ("/guides/setup" → guides/setup.md).
+func lookup(fsys fs.FS, urlPath string) (Resolution, error) {
 	name := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
 	if name == "" {
 		name = "."
@@ -113,43 +135,23 @@ func Resolve(fsys fs.FS, urlPath string) (Resolution, error) {
 	}
 }
 
-// resolveDir resolves a path that names an existing directory.
+// resolveDir resolves a path that names an existing directory to the page
+// that stands in for it.
 //
-// A directory requested without a trailing slash is redirected to add one,
-// so relative links in its index page ("setup", "img/a.png") resolve
-// inside the directory rather than beside it. The root is exempt: its URL
-// is always "/".
-//
-// Otherwise it serves the index page findIndex picks, or Missing if there
-// is none: mdash doesn't generate directory listings.
+// A directory without one is Missing, because mdash doesn't generate
+// directory listings, but is first redirected to its trailing-slash URL.
 func resolveDir(fsys fs.FS, dir, urlPath string) (Resolution, error) {
-	index, err := findIndex(fsys, dir)
-	if err != nil {
+	page, err := findDirPage(fsys, dir)
+	switch {
+	case err != nil:
 		return Resolution{}, err
-	}
-
-	if index == "" {
-		note, err := findFolderNote(fsys, dir)
-		if err != nil {
-			return Resolution{}, err
-		}
-		if note != "" {
-			if strings.HasSuffix(urlPath, "/") {
-				return Resolution{Type: Redirect, Location: "/" + dir}, nil
-			}
-			return Resolution{Type: Page, File: note}, nil
-		}
-	}
-
-	if dir != "." && !strings.HasSuffix(urlPath, "/") {
-		return Resolution{Type: Redirect, Location: urlPath + "/"}, nil
-	}
-
-	if index == "" {
+	case page != "":
+		return Resolution{Type: Page, File: page}, nil
+	case !strings.HasSuffix(urlPath, "/"):
+		return Resolution{Type: Redirect, Location: dirURL(dir)}, nil
+	default:
 		return Resolution{Type: Missing}, nil
 	}
-
-	return Resolution{Type: Page, File: index}, nil
 }
 
 // resolveFile resolves an extensionless URL path to the page name, which
