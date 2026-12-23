@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"log"
 	"mdash/assets"
+	"mdash/content"
 	"mdash/markdown"
 	"mdash/web"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
+	"time"
 )
 
 func main() {
@@ -30,15 +33,28 @@ func runServer() error {
 	}
 	defer root.Close()
 
-	handler, err := web.Routes(root.FS(), assets.Default, markdown.DefaultHighlightTheme)
+	site, err := content.NewSite(root.FS())
+	if err != nil {
+		return fmt.Errorf("build content tree: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+
+	var watching sync.WaitGroup
+	defer watching.Wait()
+	defer stop()
+	watching.Go(
+		func() {
+			site.WatchTree(ctx, time.Second)
+		},
+	)
+
+	handler, err := web.Routes(root.FS(), site, assets.Default, markdown.DefaultHighlightTheme)
 	if err != nil {
 		return fmt.Errorf("create routes: %w", err)
 	}
 
 	server := web.NewServer(*port, handler)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	return server.Start(ctx)
 }

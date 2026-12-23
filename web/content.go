@@ -16,6 +16,10 @@ type pageRenderer interface {
 	RenderPage(p templates.Page) ([]byte, error)
 }
 
+type treeSource interface {
+	Tree() *content.Node
+}
+
 // contentHandler serves the user's content directory.
 //
 // Each request path is mapped by content.Resolve to a rendered
@@ -27,13 +31,14 @@ type contentHandler struct {
 	// content is the directory being served. It should be confined to its
 	// root (e.g. os.Root.FS) so that no request can read outside it.
 	content  fs.FS
+	site     treeSource
 	renderer pageRenderer
 }
 
 // newContentHandler returns a handler serving content, rendering markdown
 // pages with renderer.
-func newContentHandler(content fs.FS, renderer pageRenderer) http.Handler {
-	return &contentHandler{content: content, renderer: renderer}
+func newContentHandler(content fs.FS, treeSource treeSource, renderer pageRenderer) http.Handler {
+	return &contentHandler{content: content, site: treeSource, renderer: renderer}
 }
 
 func (c *contentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -71,18 +76,14 @@ func (c *contentHandler) serveMarkdown(w http.ResponseWriter, r *http.Request, n
 		return
 	}
 
-	tree, err := content.Tree(c.content)
-	if err != nil {
-		slog.Error("build tree", "error", err)
-		tree = nil
-	}
-
-	html, err := c.renderer.RenderPage(templates.Page{
-		Name:       name,
-		Source:     source,
-		Tree:       tree,
-		CurrentURL: r.URL.Path,
-	})
+	html, err := c.renderer.RenderPage(
+		templates.Page{
+			Name:       name,
+			Source:     source,
+			Tree:       c.site.Tree(),
+			CurrentURL: r.URL.Path,
+		},
+	)
 	if err != nil {
 		slog.Error("render markdown", "name", name, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)

@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func BenchmarkTree(b *testing.B) {
 			fmt.Sprintf("files=%d", n), func(b *testing.B) {
 				dir := b.TempDir()
 				writeTree(b, dir, n) // setup before b.Loop isn't timed
-				fsys := os.DirFS(dir)
+				fsys := openRoot(b, dir)
 
 				for b.Loop() {
 					if _, err := Tree(fsys); err != nil {
@@ -38,13 +39,41 @@ func BenchmarkTreeReal(b *testing.B) {
 	if dir == "" {
 		b.Skip("set MDASH_BENCH_DIR to benchmark a real folder")
 	}
-	fsys := os.DirFS(dir)
+	fsys := openRoot(b, dir)
 
 	for b.Loop() {
 		if _, err := Tree(fsys); err != nil {
 			b.Fatal(err)
 		}
 	}
+}
+
+// BenchmarkRefreshTreeUnchanged measures the check WatchTree makes on every
+// tick when no directory has changed.
+func BenchmarkRefreshTreeUnchanged(b *testing.B) {
+	dir := b.TempDir()
+	writeTree(b, dir, 10_000)
+	site, err := NewSite(openRoot(b, dir))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	for b.Loop() {
+		if _, err := site.RefreshTree(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// openRoot opens dir the way main does, which is slower than os.DirFS.
+func openRoot(tb testing.TB, dir string) fs.FS {
+	tb.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = root.Close() })
+	return root.FS()
 }
 
 // writeTree creates files as markdown pages under root, grouped like a real

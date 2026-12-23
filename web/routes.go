@@ -15,16 +15,11 @@ const (
 	highlightPath = assetsPrefix + "highlight.css"
 )
 
-func Routes(content fs.FS, style, codeTheme string) (http.Handler, error) {
+func Routes(content fs.FS, tree treeSource, style, codeTheme string) (http.Handler, error) {
 	highlightCSS, err := markdown.HighlightCSS(codeTheme)
 	if err != nil {
 		return nil, err
 	}
-
-	// styles, err := fs.Sub(assets.FS, "styles")
-	// if err != nil {
-	// 	return nil, err
-	// }
 
 	renderer := templates.NewRenderer(
 		templates.Assets{
@@ -43,7 +38,7 @@ func Routes(content fs.FS, style, codeTheme string) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.Handle("GET "+assetsPrefix, http.StripPrefix(assetsPrefix, http.FileServerFS(assets.FS)))
 	mux.Handle("GET "+highlightPath, newBytesHandler("text/css; charset=utf-8", highlightCSS))
-	mux.Handle("GET /", newContentHandler(content, renderer))
+	mux.Handle("GET /", newContentHandler(content, tree, renderer))
 
 	return mux, nil
 }

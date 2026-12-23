@@ -2,6 +2,8 @@ package web
 
 import (
 	"html"
+	"io/fs"
+	"mdash/content"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -13,7 +15,7 @@ import (
 func file(data string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(data)} }
 
 func TestRoutes(t *testing.T) {
-	content := fstest.MapFS{
+	files := fstest.MapFS{
 		"index.md":         file("# Home"),
 		"docs/index.md":    file("# Docs"),
 		"my docs/index.md": file("# Spaced"),
@@ -23,7 +25,7 @@ func TestRoutes(t *testing.T) {
 		".mdash/fake.md":   file("# should never be served"),
 		"code.md":          file("```go\nfunc main() {}\n```\n"),
 	}
-	handler, err := Routes(content, "default", "github")
+	handler, err := Routes(files, newSite(t, files), "default", "github")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +184,7 @@ func TestSidebarLinks(t *testing.T) {
 		files[name+".md"] = file("page body: " + name)
 		files["in "+name+"/index.md"] = file("folder body: " + name)
 	}
-	handler, err := Routes(files, "default", "github")
+	handler, err := Routes(files, newSite(t, files), "default", "github")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,4 +221,13 @@ func TestSidebarLinks(t *testing.T) {
 			}
 		}
 	}
+}
+
+func newSite(t *testing.T, fsys fs.FS) *content.Site {
+	t.Helper()
+	site, err := content.NewSite(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return site
 }

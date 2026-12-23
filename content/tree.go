@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Node is one entry in the file tree: either a directory
@@ -29,30 +30,30 @@ type Node struct {
 	Children []*Node
 }
 
+// Tree walks fsys and returns its content tree.
 func Tree(fsys fs.FS) (*Node, error) {
+	tree, _, err := buildTree(fsys)
+	return tree, err
+}
+
+// buildTree returns the content tree, and the modification time of every
+// directory it walked.
+func buildTree(fsys fs.FS) (*Node, map[string]time.Time, error) {
 	root := &Node{URL: "/", IsDir: true}
 
-	// map of directory paths to nodes
 	dirs := map[string]*Node{".": root}
 
 	// indexes holds the page standing in for each directory visited so far. It
 	// is reached through the directory's own entry, so it isn't listed as a page.
 	indexes := map[string]bool{}
 
-	// The walk never visits "." itself, so check the root's index up front.
-	if err := markIndex(fsys, ".", root, indexes); err != nil {
-		return nil, err
-	}
+	// modTimes holds when each directory walked was last modified.
+	modTimes := map[string]time.Time{}
 
 	err := fs.WalkDir(
 		fsys, ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
-			}
-
-			// root node has already been added to the tree so skip it
-			if p == "." {
-				return nil
 			}
 
 			// true when p is a hidden file or directory
@@ -77,6 +78,21 @@ func Tree(fsys fs.FS) (*Node, error) {
 				return nil
 			}
 
+			// Record the time before looking inside the directory, so a change
+			// made during the walk is noticed by the next check.
+			if isDir {
+				info, err := d.Info()
+				if err != nil {
+					return err
+				}
+				modTimes[p] = info.ModTime()
+			}
+
+			// the root already has a node, so it only needs its index
+			if p == "." {
+				return markIndex(fsys, ".", root, indexes)
+			}
+
 			parentNode := dirs[path.Dir(p)]
 			node := &Node{
 				Title: buildTitle(path.Base(p), isDir),
@@ -97,20 +113,19 @@ func Tree(fsys fs.FS) (*Node, error) {
 	)
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	finish(root)
 
-	return root, nil
+	return root, modTimes, nil
 }
 
-// markIndex looks up the page that stands in for dir with findDirPage, the
-// same rule the resolver uses.
+// markIndex records the page that stands in for dir, using the same
+// findDirPage rule as the resolver.
 //
-// If there is one, it sets node.HasIndex and adds the file to the indexes map
-// so the walk doesn't also list it as a page. This relies on the walk visiting
-// "notes" before its folder note, "notes.md".
+// If one exists, the directory links to it and the page is added to indexes so
+// the walk doesn't list it twice.
 func markIndex(fsys fs.FS, dir string, node *Node, indexes map[string]bool) error {
 	page, err := findDirPage(fsys, dir)
 	if err != nil || page == "" {
@@ -140,29 +155,31 @@ func finish(n *Node) {
 	}
 
 	// remove empty children
-	n.Children = slices.DeleteFunc(n.Children, isEmptyDir)
+	n.Children = slices.DeleteFunc(
+		n.Children, func(node *Node) bool {
+			return node.IsDir && len(node.Children) == 0 && !node.HasIndex
+		},
+	)
+
 	if len(n.Children) == 0 {
 		n.Children = nil
 	}
 
-	slices.SortFunc(n.Children, byTitle)
-}
+	// sort directories first, then alphabetically
+	slices.SortFunc(
+		n.Children, func(a, b *Node) int {
+			if a.IsDir && !b.IsDir {
+				return -1
+			}
+			if !a.IsDir && b.IsDir {
+				return 1
+			}
 
-func isEmptyDir(node *Node) bool {
-	return node.IsDir && len(node.Children) == 0 && !node.HasIndex
-}
-
-func byTitle(a *Node, b *Node) int {
-	if a.IsDir && !b.IsDir {
-		return -1
-	}
-	if !a.IsDir && b.IsDir {
-		return 1
-	}
-
-	// sort by title case-insensitive first, then fallback to case-sensitive if they match
-	return cmp.Or(
-		strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)),
-		strings.Compare(a.Title, b.Title),
+			// sort by title case-insensitive first, then fallback to case-sensitive if they match
+			return cmp.Or(
+				strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)),
+				strings.Compare(a.Title, b.Title),
+			)
+		},
 	)
 }
