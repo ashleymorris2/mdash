@@ -3,7 +3,10 @@ package content
 import (
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -75,28 +78,34 @@ func TestTree(t *testing.T) {
 		{
 			name:  "root index page is not listed",
 			files: fstest.MapFS{"index.md": file(""), "a.md": file("")},
-			want: indexed(root(
-				page("a", "/a"),
-			)),
+			want: indexed(
+				root(
+					page("a", "/a"),
+				),
+			),
 		},
 		{
 			name:  "directory index page is folded into the directory link",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs/setup.md": file("")},
 			want: root(
-				indexed(dir(
-					"docs", "/docs/",
-					page("setup", "/docs/setup"),
-				)),
+				indexed(
+					dir(
+						"docs", "/docs/",
+						page("setup", "/docs/setup"),
+					),
+				),
 			),
 		},
 		{
 			name:  "only the index page findIndex picks is hidden",
 			files: fstest.MapFS{"docs/index.md": file(""), "docs/README.md": file("")},
 			want: root(
-				indexed(dir(
-					"docs", "/docs/",
-					page("README", "/docs/README"),
-				)),
+				indexed(
+					dir(
+						"docs", "/docs/",
+						page("README", "/docs/README"),
+					),
+				),
 			),
 		},
 		{
@@ -136,10 +145,12 @@ func TestTree(t *testing.T) {
 			name:  "folder note is folded into the directory link",
 			files: fstest.MapFS{"notes.md": file(""), "notes/idea.md": file("")},
 			want: root(
-				indexed(dir(
-					"notes", "/notes",
-					page("idea", "/notes/idea"),
-				)),
+				indexed(
+					dir(
+						"notes", "/notes",
+						page("idea", "/notes/idea"),
+					),
+				),
 			),
 		},
 		{
@@ -148,10 +159,12 @@ func TestTree(t *testing.T) {
 			want: root(
 				dir(
 					"a", "/a/",
-					indexed(dir(
-						"notes", "/a/notes",
-						page("idea", "/a/notes/idea"),
-					)),
+					indexed(
+						dir(
+							"notes", "/a/notes",
+							page("idea", "/a/notes/idea"),
+						),
+					),
 				),
 			),
 		},
@@ -163,11 +176,13 @@ func TestTree(t *testing.T) {
 				"docs/setup.md": file(""),
 			},
 			want: root(
-				indexed(dir(
-					"docs", "/docs",
-					page("index", "/docs/index"),
-					page("setup", "/docs/setup"),
-				)),
+				indexed(
+					dir(
+						"docs", "/docs",
+						page("index", "/docs/index"),
+						page("setup", "/docs/setup"),
+					),
+				),
 			),
 		},
 		{
@@ -340,6 +355,50 @@ func TestTreeLinksResolve(t *testing.T) {
 		if !served[name] {
 			t.Errorf("%s can't be reached from the sidebar", name)
 		}
+	}
+}
+
+func TestTreeSkipsUnreadableFolders(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skipping test: unreadable folders are not supported on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("skipping test: running as root - all folders are readable")
+	}
+
+	tests := []struct {
+		name string
+		mode fs.FileMode
+	}{
+		{"no access", 0o000},
+		{"readable - can list but not access", 0o444},    // r--r--r--
+		{"execute - can open files but not list", 0o111}, // --x--x--x
+	}
+	for _, tt := range tests {
+		t.Run(
+			tt.name, func(t *testing.T) {
+				notes := t.TempDir()
+				locked := filepath.Join(notes, "locked")
+				if err := os.Mkdir(locked, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writePage(t, notes, "a.md")
+				writePage(t, locked, "secret.md")
+				if err := os.Chmod(locked, tt.mode); err != nil {
+					t.Fatal(err)
+				}
+
+				t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+				got, err := Tree(os.DirFS(notes))
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := root(page("a", "/a"))
+				if dumpTree(got) != dumpTree(want) {
+					t.Errorf("got:\n%s\nwant:\n%s", dumpTree(got), dumpTree(want))
+				}
+			},
+		)
 	}
 }
 
