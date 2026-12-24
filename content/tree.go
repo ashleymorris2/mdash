@@ -2,7 +2,9 @@ package content
 
 import (
 	"cmp"
+	"errors"
 	"io/fs"
+	"log/slog"
 	"path"
 	"slices"
 	"strings"
@@ -53,7 +55,7 @@ func buildTree(fsys fs.FS) (*Node, map[string]time.Time, error) {
 	err := fs.WalkDir(
 		fsys, ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
-				return err
+				return skipUnreadable(p, err)
 			}
 
 			// true when p is a hidden file or directory
@@ -104,7 +106,7 @@ func buildTree(fsys fs.FS) (*Node, map[string]time.Time, error) {
 				node.URL = dirURL(p)
 				dirs[p] = node
 				if err := markIndex(fsys, p, node, indexes); err != nil {
-					return err
+					return skipUnreadable(p, err)
 				}
 			}
 			parentNode.Children = append(parentNode.Children, node)
@@ -119,6 +121,15 @@ func buildTree(fsys fs.FS) (*Node, map[string]time.Time, error) {
 	finish(root)
 
 	return root, modTimes, nil
+}
+
+// skipUnreadable skips directories that are unreadable due to permissions.
+func skipUnreadable(p string, err error) error {
+	if p == "." || !errors.Is(err, fs.ErrPermission) {
+		return err
+	}
+	slog.Error("skipping unreadable directory", "path", p, "error", err)
+	return fs.SkipDir
 }
 
 // markIndex records the page that stands in for dir, using the same
